@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace AlexandreBulete\DddBlogBundle\Tests\Integration;
 
-use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\LocaleColumnDefault;
+use AlexandreBulete\DddDoctrineBridge\Locale\LocaleColumnDefault;
+use AlexandreBulete\DddBlogBundle\Domain\Model\Category;
+use AlexandreBulete\DddBlogBundle\Domain\Model\Post;
+use AlexandreBulete\DddBlogBundle\Domain\Model\Tag;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Migrations\Version20261120100000;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Migrations\Version20261123180000;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Migrations\Version20261126130000;
@@ -60,7 +63,7 @@ final class BlogDatabase
         self::runMigration($connection);
 
         $events = new EventManager();
-        $events->addEventListener(Events::loadClassMetadata, new LocaleColumnDefault(self::DEFAULT_LOCALE));
+        $events->addEventListener(Events::loadClassMetadata, new LocaleColumnDefault(self::DEFAULT_LOCALE, [Post::class, Category::class, Tag::class]));
 
         return new EntityManager($connection, $config, $events);
     }

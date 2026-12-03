@@ -11,7 +11,7 @@
     "require": {
         "php": "^8.4",
         "alexandrebulete/ddd-foundation": "^1.8",
-        "alexandrebulete/ddd-doctrine-bridge": "^1.4",
+        "alexandrebulete/ddd-doctrine-bridge": "^1.6",
         "alexandrebulete/ddd-symfony-bundle": "^1.8",
         "alexandrebulete/ddd-sylius-bundle": "^1.8",
         "doctrine/dbal": "^4.3",

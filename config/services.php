@@ -11,9 +11,12 @@ use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\DoctrineCategoryReposi
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\DoctrinePostRepository;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\DoctrineTagRepository;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\ImmediateEventPublisher;
-use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\LocaleColumnDefault;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Symfony\PublicPages;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Text\AsciiSlugGenerator;
+use AlexandreBulete\DddDoctrineBridge\Locale\LocaleColumnDefault;
+use AlexandreBulete\DddBlogBundle\Domain\Model\Category;
+use AlexandreBulete\DddBlogBundle\Domain\Model\Post;
+use AlexandreBulete\DddBlogBundle\Domain\Model\Tag;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
@@ -46,7 +49,9 @@ return static function (ContainerConfigurator $container): void {
 
     // ── Ports → adapters ────────────────────────────────────────────────────
     $services->get(PublicPages::class)->arg('$routes', param('blog.public_routes'));
-    $services->get(LocaleColumnDefault::class)->arg('$defaultLocale', '%kernel.default_locale%');
+    $services->set('ddd_blog.locale_column_default', LocaleColumnDefault::class)
+        ->args(['%kernel.default_locale%', [Post::class, Category::class, Tag::class]])
+        ->tag('doctrine.event_listener', ['event' => 'loadClassMetadata']);
 
     // Rebind any of these to change behaviour without touching the bundle
     // (an outbox-backed publisher, a slugger that keeps Unicode…).
