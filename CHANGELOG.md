@@ -1,3 +1,13 @@
+## [2.0.0] - 2026-12-03
+
+### 🚀 Features
+
+- [**breaking**] Posts, categories and tags in languages, translations pointing to their original
+- Post and category lists in the default language with translation badges, a translated post brings its categories
+
+### 📚 Documentation
+
+- Update CHANGELOG.md for 1.5.0
 ## [1.5.0] - 2026-11-27
 
 ### 🚀 Features
