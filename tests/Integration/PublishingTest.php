@@ -302,17 +302,45 @@ final class PublishingTest extends TestCase
     }
 
     #[Test]
-    public function a_translation_is_filed_under_the_translated_categories_only(): void
+    public function a_translation_is_filed_under_its_categories_in_its_language(): void
     {
         $novels = $this->category('Romans');
         $essays = $this->category('Essais');
+        $poetry = $this->category('Poésie');
         $englishNovels = $this->translateCategory($novels, 'en');
+        // An English category of its own, holding the address a copy of "Poésie" would take.
+        $this->category('Poésie', 'en');
 
-        $english = $this->translate($this->draft('Une vie', [$novels->id, $essays->id], ['Polar']), 'en');
+        $english = $this->translate($this->draft('Une vie', [$novels->id, $essays->id, $poetry->id], ['Polar']), 'en');
+        $this->em->clear();
 
-        self::assertSame([(string) $englishNovels->id], array_map('strval', $english->categoryIds));
+        self::assertCount(2, $english->categoryIds);
+        self::assertTrue($english->categoryIds[0]->equals($englishNovels->id));
+        $englishEssays = $this->categories->findById($english->categoryIds[1]);
+        self::assertNotNull($englishEssays);
+        self::assertSame('en', $englishEssays->locale->value());
+        self::assertTrue($englishEssays->originalId()->equals($essays->id));
+        self::assertSame('Essais', $englishEssays->name);
         self::assertSame([], $english->tagIds);
         self::assertTrue($english->isTranslation());
+    }
+
+    #[Test]
+    public function the_versions_of_several_records_are_read_at_once(): void
+    {
+        $novels = $this->category('Romans');
+        $english = $this->translateCategory($novels, 'en');
+        $post = $this->draft('Une vie');
+        $this->translate($post, 'en');
+        $this->em->clear();
+
+        $categories = $this->categories->versionsOfEach([$english->originalId(), CategoryId::generate()]);
+        self::assertSame([(string) $novels->id], array_keys($categories));
+        self::assertSame(['fr', 'en'], array_map(static fn (Category $c): string => $c->locale->value(), $categories[(string) $novels->id]));
+
+        $posts = $this->posts->versionsOfEach([$post->id]);
+        self::assertSame(['fr', 'en'], array_map(static fn (Post $p): string => $p->locale->value(), $posts[(string) $post->id]));
+        self::assertSame([], $this->posts->versionsOfEach([]));
     }
 
     #[Test]
@@ -379,9 +407,9 @@ final class PublishingTest extends TestCase
         (new PublishPostHandler($this->posts, $this->clock))(new PublishPostCommand($post->id, $at));
     }
 
-    private function category(string $name): Category
+    private function category(string $name, ?string $locale = null): Category
     {
-        return (new CreateCategoryHandler($this->categories, new AsciiSlugGenerator(), $this->locales, $this->clock))(new CreateCategoryCommand($name));
+        return (new CreateCategoryHandler($this->categories, new AsciiSlugGenerator(), $this->locales, $this->clock))(new CreateCategoryCommand($name, locale: $locale === null ? null : LocaleVO::fromString($locale)));
     }
 
     private function published(FindPublishedPostsQuery $query): DoctrinePostRepository

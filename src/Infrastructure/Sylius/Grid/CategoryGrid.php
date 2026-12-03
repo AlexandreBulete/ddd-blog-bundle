@@ -16,6 +16,8 @@ use Sylius\Bundle\GridBundle\Builder\Filter\StringFilter;
 use Sylius\Bundle\GridBundle\Grid\AbstractGrid;
 use Sylius\Bundle\GridBundle\Grid\ResourceAwareGridInterface;
 use Sylius\Component\Grid\Builder\GridBuilderInterface;
+use AlexandreBulete\DddSyliusBundle\Grid\LocaleFilter;
+use AlexandreBulete\DddSyliusBundle\Grid\TranslationsField;
 
 class CategoryGrid extends AbstractGrid implements ResourceAwareGridInterface
 {
@@ -41,8 +43,13 @@ class CategoryGrid extends AbstractGrid implements ResourceAwareGridInterface
             ->addFilter(StringFilter::create('name', ['name']))
             ->addField(StringField::create('name')->setLabel('blog.category.name')->setSortable(true))
         ;
+        // Languages only where there is a choice of them: the originals by
+        // default, each with a badge per other language.
         if ($this->locales?->isMultilingual() === true) {
-            $gridBuilder->addField(StringField::create('locale')->setLabel('blog.locale')->setSortable(true));
+            $gridBuilder
+                ->addFilter(LocaleFilter::create($this->locales, 'blog.locale'))
+                ->addField(StringField::create('locale')->setLabel('blog.locale')->setSortable(true))
+                ->addField(TranslationsField::create('blog_admin_category_update'));
         }
         $gridBuilder
             ->addField(StringField::create('slug')->setLabel('blog.slug.label')->setSortable(true))

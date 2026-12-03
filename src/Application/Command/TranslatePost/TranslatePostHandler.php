@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AlexandreBulete\DddBlogBundle\Application\Command\TranslatePost;
 
 use AlexandreBulete\DddBlogBundle\Domain\Exception\SlugAlreadyUsedException;
+use AlexandreBulete\DddBlogBundle\Domain\Model\Category;
 use AlexandreBulete\DddBlogBundle\Domain\Model\Post;
 use AlexandreBulete\DddBlogBundle\Domain\Repository\CategoryRepositoryInterface;
 use AlexandreBulete\DddBlogBundle\Domain\Repository\PostRepositoryInterface;
@@ -58,8 +59,10 @@ final readonly class TranslatePostHandler
     }
 
     /**
-     * The version of each category in that language; a category not
-     * translated yet is left out (the post is filed again once it is).
+     * The version of each category in that language, created when missing:
+     * a translated post is filed as its original is. A created category keeps
+     * the original's name until renamed. Left out only when its address is
+     * already taken, in that language, by an unrelated category.
      *
      * @param list<CategoryId> $ids
      *
@@ -67,13 +70,24 @@ final readonly class TranslatePostHandler
      */
     private function categoriesIn(array $ids, LocaleVO $locale): array
     {
+        $categories = $this->categories->findByIds($ids);
+        $families = $this->categories->versionsOfEach(array_map(static fn (Category $category): CategoryId => $category->originalId(), $categories));
+
         $translated = [];
-        foreach ($this->categories->findByIds($ids) as $category) {
-            foreach ($this->categories->versionsOf($category->originalId()) as $version) {
+        foreach ($categories as $category) {
+            $original = $category->originalId();
+            foreach ($families[(string) $original] ?? [] as $version) {
                 if ($version->locale->equals($locale)) {
                     $translated[] = $version->id;
+                    continue 2;
                 }
             }
+            if ($this->categories->findBySlug($category->slug, $locale) !== null) {
+                continue;
+            }
+            $version = $category->translateInto(CategoryId::generate(), $locale, $this->clock->now());
+            $this->categories->save($version);
+            $translated[] = $version->id;
         }
 
         return $translated;

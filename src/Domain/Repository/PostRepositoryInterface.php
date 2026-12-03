@@ -44,6 +44,17 @@ interface PostRepositoryInterface extends RepositoryInterface
     public function versionsOf(PostId $original): array;
 
     /**
+     * The versions of several posts at once, by original (as a string), each
+     * ordered as versionsOf() orders them; an original that does not exist
+     * is left out.
+     *
+     * @param list<PostId> $originals
+     *
+     * @return array<string, list<Post>>
+     */
+    public function versionsOfEach(array $originals): array;
+
+    /**
      * Only what the public may read at that instant, most recent first.
      */
     public function visibleAt(\DateTimeImmutable $now): static;

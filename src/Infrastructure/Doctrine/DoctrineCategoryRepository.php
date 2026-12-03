@@ -79,9 +79,43 @@ final class DoctrineCategoryRepository extends DoctrineRepository implements Cat
             ->getQuery()
             ->getResult();
 
-        usort($categories, static fn (Category $a, Category $b): int => [$a->isTranslation(), $a->locale->value()] <=> [$b->isTranslation(), $b->locale->value()]);
+        usort($categories, self::originalFirst(...));
 
         return $categories;
+    }
+
+    public function versionsOfEach(array $originals): array
+    {
+        if ($originals === []) {
+            return [];
+        }
+
+        $ids = array_map(static fn (CategoryId $id): string => $id->toRfc4122(), $originals);
+        /** @var list<Category> $categories */
+        $categories = $this->em->createQueryBuilder()
+            ->select(self::ALIAS)
+            ->from(Category::class, self::ALIAS)
+            ->where(self::ALIAS . '.id IN (:ids)')
+            ->orWhere(self::ALIAS . '.translationOf IN (:ids)')
+            ->setParameter('ids', $ids)
+            ->getQuery()
+            ->getResult();
+        usort($categories, self::originalFirst(...));
+
+        $families = [];
+        foreach ($categories as $category) {
+            $families[(string) $category->originalId()][] = $category;
+        }
+
+        return $families;
+    }
+
+    /**
+     * The original first, then the translations by language.
+     */
+    private static function originalFirst(Category $a, Category $b): int
+    {
+        return [$a->isTranslation(), $a->locale->value()] <=> [$b->isTranslation(), $b->locale->value()];
     }
 
     public function findByIds(array $ids): array

@@ -29,6 +29,17 @@ interface CategoryRepositoryInterface extends RepositoryInterface
     public function versionsOf(CategoryId $original): array;
 
     /**
+     * The versions of several categories at once, by original (as a string), each
+     * ordered as versionsOf() orders them; an original that does not exist
+     * is left out.
+     *
+     * @param list<CategoryId> $originals
+     *
+     * @return array<string, list<Category>>
+     */
+    public function versionsOfEach(array $originals): array;
+
+    /**
      * In the order of the identifiers given; unknown ones are left out.
      *
      * @param list<CategoryId> $ids

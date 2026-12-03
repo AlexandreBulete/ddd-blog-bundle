@@ -55,16 +55,20 @@ post (or category) in another language, pointing to its original
 - `TranslatePost` starts a **draft** copy in a language the site is written
   in (`LocalesInterface`), one per language. It is filed under the versions,
   in that language, of the original's categories — a category not translated
-  yet is left out — and has **no tags**: a keyword is typed in its own
-  language.
+  yet is translated with it, under its original name until renamed, unless
+  an unrelated category of that language holds its address — and has **no
+  tags**: a keyword is typed in its own language.
 - **Categories** translate (`TranslateCategory`), **tags** do not: a tag
   belongs to the language of the posts it was typed on.
 - An original with translations cannot be deleted before them.
 - Public queries take an optional `locale`, the site's default otherwise.
   `FindPublishedPostVersions` lists the languages a reader can switch to;
   "read also" stays in the post's language.
-- In the back office, with several languages: a Language column in the grids
-  and a translations card on posts and categories (ddd-sylius-bundle).
+- In the back office, with several languages (ddd-sylius-bundle): grids of
+  posts and categories list the default language unless filtered, with a
+  badge per other language (online, offline, copy not translated yet,
+  missing); forms show the language being edited and carry a translations
+  card.
 
 The migration gives existing rows the site's default language
 (`%kernel.default_locale%`), which stays the column's default.

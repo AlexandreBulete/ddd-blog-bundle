@@ -9,6 +9,13 @@ use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Resource\PostResource;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Resource\PostResourceFactory;
 use AlexandreBulete\DddFoundation\Application\Query\QueryBusInterface;
 use AlexandreBulete\DddSyliusBundle\Grid\GridPageResolver;
+use AlexandreBulete\DddFoundation\Application\Locale\LocalesInterface;
+use AlexandreBulete\DddSyliusBundle\Grid\LocaleFilter;
+use AlexandreBulete\DddSyliusBundle\Translation\TranslationCoverage;
+use AlexandreBulete\DddSyliusBundle\Translation\TranslationVersion;
+use AlexandreBulete\DddBlogBundle\Application\Query\FindVersionsOfPosts\FindVersionsOfPostsQuery;
+use AlexandreBulete\DddBlogBundle\Domain\Model\Post;
+use AlexandreBulete\DddBlogBundle\Domain\Model\PostStatus;
 use Pagerfanta\Adapter\FixedAdapter;
 use Pagerfanta\Pagerfanta;
 use Pagerfanta\PagerfantaInterface;
@@ -25,6 +32,7 @@ final readonly class PostGridProvider implements DataProviderInterface
     public function __construct(
         private QueryBusInterface $queryBus,
         private PostResourceFactory $resources,
+        private LocalesInterface $locales,
     ) {}
 
     /**
@@ -40,12 +48,57 @@ final readonly class PostGridProvider implements DataProviderInterface
         $models = $this->queryBus->ask(new FindPostsQuery(
             page: GridPageResolver::getCurrentPage($grid, $parameters),
             itemsPerPage: GridPageResolver::getItemsPerPage($grid, $parameters),
-            criteria: $criteria,
+            criteria: LocaleFilter::criteria($criteria, $this->locales),
             withSorting: $sorting,
         ));
 
-        $data = $this->resources->forList($models);
+        /** @var list<Post> $posts */
+        $posts = iterator_to_array($models, false);
+        $data = $this->resources->forList($posts);
+        $families = $this->families($posts);
+        if ($families !== null) {
+            $locales = array_map(static fn ($locale): string => $locale->value(), $this->locales->enabled());
+            foreach ($posts as $i => $post) {
+                $data[$i]->translations = TranslationCoverage::badges((string) $post->id, $families[(string) $post->originalId()] ?? [], $locales);
+            }
+        }
 
         return new Pagerfanta(new FixedAdapter($models->count(), $data));
+    }
+
+    /**
+     * The versions of the listed posts, in one query; null on a site in one
+     * language, where there is nothing to show.
+     *
+     * @param list<Post> $posts
+     *
+     * @return array<string, list<TranslationVersion>>|null
+     */
+    private function families(array $posts): ?array
+    {
+        if (!$this->locales->isMultilingual() || $posts === []) {
+            return null;
+        }
+
+        $originals = [];
+        foreach ($posts as $post) {
+            $originals[(string) $post->originalId()] = $post->originalId();
+        }
+        /** @var array<string, list<Post>> $versions */
+        $versions = $this->queryBus->ask(new FindVersionsOfPostsQuery(array_values($originals)));
+
+        return array_map(
+            static fn (array $family): array => array_map(
+                static fn (Post $version): TranslationVersion => new TranslationVersion(
+                    (string) $version->id,
+                    $version->locale->value(),
+                    $version->title,
+                    $version->status === PostStatus::Published,
+                    false,
+                ),
+                $family,
+            ),
+            $versions,
+        );
     }
 }

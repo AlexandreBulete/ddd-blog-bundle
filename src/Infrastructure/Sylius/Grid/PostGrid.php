@@ -19,6 +19,8 @@ use Sylius\Bundle\GridBundle\Builder\Filter\StringFilter;
 use Sylius\Bundle\GridBundle\Grid\AbstractGrid;
 use Sylius\Bundle\GridBundle\Grid\ResourceAwareGridInterface;
 use Sylius\Component\Grid\Builder\GridBuilderInterface;
+use AlexandreBulete\DddSyliusBundle\Grid\LocaleFilter;
+use AlexandreBulete\DddSyliusBundle\Grid\TranslationsField;
 
 /**
  * Every post, newest change first. Decorate it to add a column.
@@ -51,8 +53,13 @@ class PostGrid extends AbstractGrid implements ResourceAwareGridInterface
             ->addFilter(StringFilter::create('title', ['title']))
             ->addField(StringField::create('title')->setLabel('blog.post.title')->setSortable(true))
         ;
+        // Languages only where there is a choice of them: the originals by
+        // default, each with a badge per other language.
         if ($this->locales?->isMultilingual() === true) {
-            $gridBuilder->addField(StringField::create('locale')->setLabel('blog.locale')->setSortable(true));
+            $gridBuilder
+                ->addFilter(LocaleFilter::create($this->locales, 'blog.locale'))
+                ->addField(StringField::create('locale')->setLabel('blog.locale')->setSortable(true))
+                ->addField(TranslationsField::create('blog_admin_post_update'));
         }
         $gridBuilder
             ->addField(TwigField::create('status', '@DddSylius/admin/grid/field/status.html.twig')->setLabel('blog.post.status')->setPath('adminStatus'))

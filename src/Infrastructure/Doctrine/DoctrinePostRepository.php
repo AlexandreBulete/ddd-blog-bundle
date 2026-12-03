@@ -182,10 +182,43 @@ final class DoctrinePostRepository extends DoctrineRepository implements PostRep
             ->getQuery()
             ->getResult();
 
-        // The original first, then the translations by language.
-        usort($posts, static fn (Post $a, Post $b): int => [$a->isTranslation(), $a->locale->value()] <=> [$b->isTranslation(), $b->locale->value()]);
+        usort($posts, self::originalFirst(...));
 
         return $posts;
+    }
+
+    public function versionsOfEach(array $originals): array
+    {
+        if ($originals === []) {
+            return [];
+        }
+
+        $ids = array_map(static fn (PostId $id): string => $id->toRfc4122(), $originals);
+        /** @var list<Post> $posts */
+        $posts = $this->em->createQueryBuilder()
+            ->select(self::ALIAS)
+            ->from(Post::class, self::ALIAS)
+            ->where(self::ALIAS . '.id IN (:ids)')
+            ->orWhere(self::ALIAS . '.translationOf IN (:ids)')
+            ->setParameter('ids', $ids)
+            ->getQuery()
+            ->getResult();
+        usort($posts, self::originalFirst(...));
+
+        $families = [];
+        foreach ($posts as $post) {
+            $families[(string) $post->originalId()][] = $post;
+        }
+
+        return $families;
+    }
+
+    /**
+     * The original first, then the translations by language.
+     */
+    private static function originalFirst(Post $a, Post $b): int
+    {
+        return [$a->isTranslation(), $a->locale->value()] <=> [$b->isTranslation(), $b->locale->value()];
     }
 
     public function featuredOnly(): static
