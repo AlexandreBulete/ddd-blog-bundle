@@ -11,8 +11,9 @@ use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\DoctrineCategoryReposi
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\DoctrinePostRepository;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\DoctrineTagRepository;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\ImmediateEventPublisher;
-use AlexandreBulete\DddBlogBundle\Infrastructure\Text\AsciiSlugGenerator;
+use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\LocaleColumnDefault;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Symfony\PublicPages;
+use AlexandreBulete\DddBlogBundle\Infrastructure\Text\AsciiSlugGenerator;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
@@ -40,10 +41,12 @@ return static function (ContainerConfigurator $container): void {
             $src . '/Infrastructure/Doctrine/Migrations',
             $src . '/Infrastructure/Sylius',
             $src . '/Infrastructure/Symfony/Form',
+            $src . '/Infrastructure/Symfony/Controller',
         ]);
 
     // ── Ports → adapters ────────────────────────────────────────────────────
     $services->get(PublicPages::class)->arg('$routes', param('blog.public_routes'));
+    $services->get(LocaleColumnDefault::class)->arg('$defaultLocale', '%kernel.default_locale%');
 
     // Rebind any of these to change behaviour without touching the bundle
     // (an outbox-backed publisher, a slugger that keeps Unicode…).

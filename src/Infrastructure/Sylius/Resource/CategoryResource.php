@@ -12,13 +12,15 @@ use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\State\Processor\UpdateCa
 use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\State\Provider\CategoryItemProvider;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Symfony\Form\Type\CategoryType;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Symfony\Validator\UniqueSlug;
+use AlexandreBulete\DddSyliusBundle\Admin\View\AdminRecordInterface;
+use AlexandreBulete\DddSyliusBundle\Admin\View\StatusBadge;
+use AlexandreBulete\DddSyliusBundle\Translation\TranslatableResourceInterface;
+use AlexandreBulete\DddSyliusBundle\Translation\TranslationVersion;
 use Sylius\Resource\Metadata\AsResource;
 use Sylius\Resource\Metadata\Create;
 use Sylius\Resource\Metadata\Delete;
 use Sylius\Resource\Metadata\Index;
 use Sylius\Resource\Metadata\Update;
-use AlexandreBulete\DddSyliusBundle\Admin\View\AdminRecordInterface;
-use AlexandreBulete\DddSyliusBundle\Admin\View\StatusBadge;
 use Sylius\Resource\Model\ResourceInterface;
 use Symfony\Component\Uid\AbstractUid;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -38,7 +40,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     ],
 )]
 #[UniqueSlug('category')]
-final class CategoryResource implements ResourceInterface, AdminRecordInterface
+final class CategoryResource implements ResourceInterface, AdminRecordInterface, TranslatableResourceInterface
 {
     public function __construct(
         public ?AbstractUid $id = null,
@@ -50,11 +52,32 @@ final class CategoryResource implements ResourceInterface, AdminRecordInterface
         #[Assert\Length(max: Category::DESCRIPTION_MAX_LENGTH)]
         public ?string $description = null,
         public ?string $publicUrl = null,
+        public ?string $locale = null,
+        // The translations card, when the site has several languages.
+        /** @var list<TranslationVersion> */
+        public array $versions = [],
+        /** @var list<string> */
+        public array $missingLocales = [],
     ) {}
 
     public function getId(): ?AbstractUid
     {
         return $this->id;
+    }
+
+    public function translationSubjectId(): ?string
+    {
+        return $this->id === null ? null : (string) $this->id;
+    }
+
+    public function translationVersions(): array
+    {
+        return $this->versions;
+    }
+
+    public function missingLocales(): array
+    {
+        return $this->missingLocales;
     }
 
     public function adminLabel(): ?string
@@ -79,6 +102,7 @@ final class CategoryResource implements ResourceInterface, AdminRecordInterface
             name: $category->name,
             slug: $category->slug->value(),
             description: $category->description,
+            locale: $category->locale->value(),
         );
     }
 }

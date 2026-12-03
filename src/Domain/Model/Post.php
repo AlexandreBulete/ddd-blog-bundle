@@ -14,6 +14,7 @@ use AlexandreBulete\DddBlogBundle\Domain\Event\PostRetitled;
 use AlexandreBulete\DddBlogBundle\Domain\Event\PostRewritten;
 use AlexandreBulete\DddBlogBundle\Domain\Event\PostSlugChanged;
 use AlexandreBulete\DddBlogBundle\Domain\Event\PostTagged;
+use AlexandreBulete\DddBlogBundle\Domain\Event\PostTranslated;
 use AlexandreBulete\DddBlogBundle\Domain\Event\PostUnfeatured;
 use AlexandreBulete\DddBlogBundle\Domain\Event\PostUnpublished;
 use AlexandreBulete\DddBlogBundle\Domain\Event\PostVisualChanged;
@@ -26,7 +27,9 @@ use AlexandreBulete\DddBlogBundle\Domain\ValueObject\PostId;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\Slug;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\TagId;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\VisualId;
+use AlexandreBulete\DddFoundation\Domain\Exception\Translation\SameLanguageException;
 use AlexandreBulete\DddFoundation\Domain\Model\RecordsEvents;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 
 /**
  * A blog post: a title, a Markdown body, and when the public may read it.
@@ -38,6 +41,10 @@ use AlexandreBulete\DddFoundation\Domain\Model\RecordsEvents;
  * Categories and tags are other aggregates, referenced by identifier only: a
  * post can be filed under several categories, which the blog never loads to
  * change the post.
+ *
+ * A post is written in one language. A translation is another post, in
+ * another language, pointing to its original: each version has its own
+ * address, status and publication date.
  */
 final class Post
 {
@@ -65,7 +72,9 @@ final class Post
         private(set) array $tagIds,
         private(set) \DateTimeImmutable $createdAt,
         private(set) ?\DateTimeImmutable $updatedAt,
-        private(set) ?VisualId $visual = null,
+        private(set) ?VisualId $visual,
+        private(set) LocaleVO $locale,
+        private(set) ?PostId $translationOf,
     ) {}
 
     public static function draft(
@@ -76,6 +85,7 @@ final class Post
         ?string $excerpt,
         ?AuthorId $authorId,
         \DateTimeImmutable $at,
+        LocaleVO $locale,
     ): self {
         $post = new self(
             $id,
@@ -91,10 +101,63 @@ final class Post
             [],
             $at,
             null,
+            null,
+            $locale,
+            null,
         );
         $post->recordEvent(new PostDrafted((string) $id, $post->title, $slug->value()));
 
         return $post;
+    }
+
+    /**
+     * A draft of this post in another language, to rewrite: same title,
+     * address, text, author and picture, filed under the given categories
+     * (the versions of this post's categories in that language, which the use
+     * case finds), without tags (a keyword is typed in its own language).
+     * Always points to the original, even when asked from a translation.
+     *
+     * @param list<CategoryId> $categoryIds
+     */
+    public function translateInto(PostId $id, LocaleVO $locale, array $categoryIds, \DateTimeImmutable $at): self
+    {
+        if ($locale->equals($this->locale)) {
+            throw new SameLanguageException($locale);
+        }
+
+        $original = $this->originalId();
+        $post = new self(
+            $id,
+            $this->title,
+            $this->slug,
+            $this->excerpt,
+            $this->body,
+            $this->authorId,
+            PostStatus::Draft,
+            null,
+            false,
+            self::unique($categoryIds),
+            [],
+            $at,
+            null,
+            $this->visual,
+            $locale,
+            $original,
+        );
+        $post->recordEvent(new PostDrafted((string) $id, $post->title, $this->slug->value()));
+        $post->recordEvent(new PostTranslated((string) $id, (string) $original, $locale->value()));
+
+        return $post;
+    }
+
+    public function originalId(): PostId
+    {
+        return $this->translationOf ?? $this->id;
+    }
+
+    public function isTranslation(): bool
+    {
+        return $this->translationOf !== null;
     }
 
     public function retitle(string $title, \DateTimeImmutable $at): void

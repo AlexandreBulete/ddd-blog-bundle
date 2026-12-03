@@ -7,6 +7,7 @@ namespace AlexandreBulete\DddBlogBundle;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\AuthorIdType;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\CategoryIdListType;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\CategoryIdType;
+use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\LocaleType;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\PostIdType;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\SlugType;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\TagIdListType;
@@ -107,6 +108,7 @@ final class DddBlogBundle extends AbstractBundle
                     SlugType::NAME => SlugType::class,
                     CategoryIdListType::NAME => CategoryIdListType::class,
                     TagIdListType::NAME => TagIdListType::class,
+                    LocaleType::NAME => LocaleType::class,
                 ],
             ],
             'orm' => [

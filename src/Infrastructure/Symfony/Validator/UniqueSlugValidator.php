@@ -10,6 +10,8 @@ use AlexandreBulete\DddBlogBundle\Domain\Service\SlugGeneratorInterface;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\Slug;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Resource\CategoryResource;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Resource\PostResource;
+use AlexandreBulete\DddFoundation\Application\Locale\LocalesInterface;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
@@ -20,6 +22,7 @@ final class UniqueSlugValidator extends ConstraintValidator
         private readonly PostRepositoryInterface $posts,
         private readonly CategoryRepositoryInterface $categories,
         private readonly SlugGeneratorInterface $slugger,
+        private readonly LocalesInterface $locales,
     ) {}
 
     public function validate(mixed $value, Constraint $constraint): void
@@ -44,7 +47,8 @@ final class UniqueSlugValidator extends ConstraintValidator
             return;
         }
 
-        $holder = $value instanceof PostResource ? $this->posts->findBySlug($slug) : $this->categories->findBySlug($slug);
+        $locale = $value->locale !== null ? LocaleVO::fromString($value->locale) : $this->locales->default();
+        $holder = $value instanceof PostResource ? $this->posts->findBySlug($slug, $locale) : $this->categories->findBySlug($slug, $locale);
         if ($holder === null || ($value->id !== null && $holder->id->value()->equals($value->id))) {
             return;
         }

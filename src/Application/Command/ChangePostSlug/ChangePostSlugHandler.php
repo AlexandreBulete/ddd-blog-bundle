@@ -24,7 +24,7 @@ final readonly class ChangePostSlugHandler
         $post = $this->posts->findById($command->id)
             ?? throw new EntityNotFoundException(Post::class, $command->id);
 
-        $holder = $this->posts->findBySlug($command->slug);
+        $holder = $this->posts->findBySlug($command->slug, $post->locale);
         if ($holder !== null && !$holder->id->equals($post->id)) {
             throw new SlugAlreadyUsedException('post', $command->slug);
         }

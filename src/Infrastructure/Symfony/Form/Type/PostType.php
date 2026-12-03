@@ -9,17 +9,20 @@ use AlexandreBulete\DddBlogBundle\Domain\Model\Category;
 use AlexandreBulete\DddBlogBundle\Domain\Model\PostStatus;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Media\PostVisuals;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Resource\PostResource;
+use AlexandreBulete\DddBlogBundle\Infrastructure\Symfony\Controller\TranslatePostAction;
+use AlexandreBulete\DddBlogBundle\Infrastructure\Symfony\PublicPages;
+use AlexandreBulete\DddFoundation\Application\Locale\LocalesInterface;
 use AlexandreBulete\DddFoundation\Application\Query\QueryBusInterface;
 use AlexandreBulete\DddMediaBundle\Infrastructure\Symfony\Form\Type\MediaUploadType;
+use AlexandreBulete\DddSyliusBundle\Form\Type\TranslationsType;
 use AlexandreBulete\DddSymfonyBundle\Form\Type\MarkdownType;
-use AlexandreBulete\DddBlogBundle\Infrastructure\Symfony\PublicPages;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\DateTimeType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
-use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
+use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
@@ -30,11 +33,14 @@ final class PostType extends AbstractType
     public function __construct(
         private readonly QueryBusInterface $queryBus,
         private readonly PublicPages $pages,
+        private readonly LocalesInterface $locales,
         private readonly ?PostVisuals $visuals = null,
     ) {}
 
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
+        $data = $options['data'] ?? null;
+        $locale = $data instanceof PostResource ? $data->locale : null;
         $builder
             ->add('title', TextType::class, ['label' => 'blog.post.title', 'section' => 'content'])
             ->add('excerpt', TextareaType::class, [
@@ -66,7 +72,7 @@ final class PostType extends AbstractType
                 'required' => false,
                 'multiple' => true,
                 'autocomplete' => true,
-                'choices' => $this->categoryChoices(),
+                'choices' => $this->categoryChoices($locale),
                 'choice_translation_domain' => false,
                 'section' => 'classification',
             ])
@@ -81,12 +87,20 @@ final class PostType extends AbstractType
                 'label_attr' => ['class' => 'visually-hidden'],
                 'help' => 'blog.slug.help',
                 'required' => false,
-                'prefix' => $this->pages->prefix('post'),
+                'prefix' => $this->pages->prefix('post', $locale),
                 'section' => 'address',
             ]);
 
         if ($this->visuals !== null) {
             $this->addVisual($builder);
+        }
+        if ($this->locales->isMultilingual()) {
+            $builder->add('versions', TranslationsType::class, [
+                'section' => 'translations',
+                'edit_route' => 'blog_admin_post_update',
+                'translate_route' => TranslatePostAction::ROUTE,
+                'csrf_id' => TranslatePostAction::CSRF_ID,
+            ]);
         }
     }
 
@@ -129,20 +143,27 @@ final class PostType extends AbstractType
                 'visual' => ['label' => 'blog.section.visual', 'column' => 'side'],
                 'classification' => ['label' => 'blog.section.classification', 'column' => 'side'],
                 'address' => ['label' => 'blog.section.address', 'column' => 'side'],
+                'translations' => ['label' => 'blog.section.translations', 'column' => 'side'],
             ],
         ]);
     }
 
     /**
+     * The categories of the post's language (the site's default for a new
+     * post): a post is filed under categories of its own language only.
+     *
      * @return array<string, string> name => id
      */
-    private function categoryChoices(): array
+    private function categoryChoices(?string $locale): array
     {
+        $locale ??= $this->locales->default()->value();
         $choices = [];
         /** @var iterable<Category> $categories */
         $categories = $this->queryBus->ask(new FindCategoriesQuery(withSorting: ['name' => 'asc']));
         foreach ($categories as $category) {
-            $choices[$category->name] = (string) $category->id;
+            if ($category->locale->value() === $locale) {
+                $choices[$category->name] = (string) $category->id;
+            }
         }
 
         return $choices;

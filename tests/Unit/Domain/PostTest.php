@@ -14,6 +14,7 @@ use AlexandreBulete\DddBlogBundle\Domain\ValueObject\CategoryId;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\PostId;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\Slug;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\VisualId;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -87,7 +88,7 @@ final class PostTest extends TestCase
     #[Test]
     public function an_empty_post_cannot_be_published(): void
     {
-        $post = Post::draft(PostId::generate(), 'Empty', Slug::fromString('empty'), '  ', null, null, $this->now);
+        $post = Post::draft(PostId::generate(), 'Empty', Slug::fromString('empty'), '  ', null, null, $this->now, LocaleVO::fromString('fr'));
 
         $this->expectException(\DomainException::class);
         $post->publish(null, $this->now);
@@ -153,19 +154,19 @@ final class PostTest extends TestCase
     public function reading_time_counts_the_words_a_reader_sees(): void
     {
         $body = "## Un titre\n\nL'été, j'ai lu [ce livre](https://example.test/a-very-long-url).\n\n```php\necho 'ignored code';\n```\n";
-        $post = Post::draft(PostId::generate(), 'T', Slug::fromString('t'), $body, null, null, $this->now);
+        $post = Post::draft(PostId::generate(), 'T', Slug::fromString('t'), $body, null, null, $this->now, LocaleVO::fromString('fr'));
 
         // Un, titre, L'été, j'ai, lu, ce, livre
         self::assertSame(7, $post->wordCount());
         self::assertSame(1, $post->readingTime());
-        self::assertSame(0, Post::draft(PostId::generate(), 'T', Slug::fromString('u'), '', null, null, $this->now)->readingTime());
+        self::assertSame(0, Post::draft(PostId::generate(), 'T', Slug::fromString('u'), '', null, null, $this->now, LocaleVO::fromString('fr'))->readingTime());
     }
 
     #[Test]
     public function a_title_is_required(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        Post::draft(PostId::generate(), '   ', Slug::fromString('x'), '', null, null, $this->now);
+        Post::draft(PostId::generate(), '   ', Slug::fromString('x'), '', null, null, $this->now, LocaleVO::fromString('fr'));
     }
 
     #[Test]
@@ -189,6 +190,6 @@ final class PostTest extends TestCase
 
     private function draft(): Post
     {
-        return Post::draft(PostId::generate(), 'Hello', Slug::fromString('hello'), 'Some words.', null, null, $this->now);
+        return Post::draft(PostId::generate(), 'Hello', Slug::fromString('hello'), 'Some words.', null, null, $this->now, LocaleVO::fromString('fr'));
     }
 }

@@ -16,14 +16,16 @@ use AlexandreBulete\DddBlogBundle\Domain\ValueObject\VisualId;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Index\PostCategoryLink;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Index\PostSearchText;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Index\PostTagLink;
-use AlexandreBulete\DddBlogBundle\Infrastructure\Search\SearchText;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\CategoryIdType;
+use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\LocaleType;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\PostIdType;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\SlugType;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\TagIdType;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\VisualIdType;
+use AlexandreBulete\DddBlogBundle\Infrastructure\Search\SearchText;
 use AlexandreBulete\DddDoctrineBridge\DoctrineRepository;
 use AlexandreBulete\DddFoundation\Domain\ValueObject\IdentifierVO;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query\Expr\Join;
@@ -84,11 +86,13 @@ final class DoctrinePostRepository extends DoctrineRepository implements PostRep
         return $this->em->find(Post::class, $id->value());
     }
 
-    public function findBySlug(Slug $slug): ?Post
+    public function findBySlug(Slug $slug, LocaleVO $locale): ?Post
     {
         $post = $this->query()
             ->andWhere(self::ALIAS . '.slug = :slug')
+            ->andWhere(self::ALIAS . '.locale = :locale')
             ->setParameter('slug', $slug, SlugType::NAME)
+            ->setParameter('locale', $locale, LocaleType::NAME)
             ->getQuery()
             ->getOneOrNullResult();
 
@@ -157,6 +161,31 @@ final class DoctrinePostRepository extends DoctrineRepository implements PostRep
                 }
             }
         });
+    }
+
+    public function inLanguage(LocaleVO $locale): static
+    {
+        return $this->constrained(static function (QueryBuilder $qb, string $alias) use ($locale): void {
+            $qb->andWhere("{$alias}.locale = :inLanguage")->setParameter('inLanguage', $locale, LocaleType::NAME);
+        });
+    }
+
+    public function versionsOf(PostId $original): array
+    {
+        /** @var list<Post> $posts */
+        $posts = $this->em->createQueryBuilder()
+            ->select(self::ALIAS)
+            ->from(Post::class, self::ALIAS)
+            ->where(self::ALIAS . '.id = :original')
+            ->orWhere(self::ALIAS . '.translationOf = :original')
+            ->setParameter('original', $original, PostIdType::NAME)
+            ->getQuery()
+            ->getResult();
+
+        // The original first, then the translations by language.
+        usort($posts, static fn (Post $a, Post $b): int => [$a->isTranslation(), $a->locale->value()] <=> [$b->isTranslation(), $b->locale->value()]);
+
+        return $posts;
     }
 
     public function featuredOnly(): static
@@ -248,6 +277,7 @@ final class DoctrinePostRepository extends DoctrineRepository implements PostRep
         if ($scores !== []) {
             $qb = $this->query();
             self::whereVisible($qb, self::ALIAS, $now);
+            self::whereLanguage($qb, self::ALIAS, $post->locale);
             /** @var list<Post> $candidates */
             $candidates = $qb->andWhere(self::ALIAS . '.id IN (:candidates)')
                 ->setParameter('candidates', array_keys($scores))
@@ -260,6 +290,7 @@ final class DoctrinePostRepository extends DoctrineRepository implements PostRep
         if (count($related) < $limit) {
             $qb = $this->query();
             self::whereVisible($qb, self::ALIAS, $now);
+            self::whereLanguage($qb, self::ALIAS, $post->locale);
             $exclude = [$post->id->toRfc4122(), ...array_map(static fn (Post $p): string => $p->id->toRfc4122(), $related)];
             /** @var list<Post> $recent */
             $recent = $qb->andWhere(self::ALIAS . '.id NOT IN (:exclude)')
@@ -272,6 +303,11 @@ final class DoctrinePostRepository extends DoctrineRepository implements PostRep
         }
 
         return $related;
+    }
+
+    private static function whereLanguage(QueryBuilder $qb, string $alias, LocaleVO $locale): void
+    {
+        $qb->andWhere("{$alias}.locale = :relatedLanguage")->setParameter('relatedLanguage', $locale, LocaleType::NAME);
     }
 
     private static function whereVisible(QueryBuilder $qb, string $alias, \DateTimeImmutable $now): void

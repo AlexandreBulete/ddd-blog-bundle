@@ -24,7 +24,7 @@ final readonly class ChangeCategorySlugHandler
         $category = $this->categories->findById($command->id)
             ?? throw new EntityNotFoundException(Category::class, $command->id);
 
-        $holder = $this->categories->findBySlug($command->slug);
+        $holder = $this->categories->findBySlug($command->slug, $category->locale);
         if ($holder !== null && !$holder->id->equals($category->id)) {
             throw new SlugAlreadyUsedException('category', $command->slug);
         }

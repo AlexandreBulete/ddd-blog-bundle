@@ -10,11 +10,14 @@ use AlexandreBulete\DddBlogBundle\Domain\Event\TagRenamed;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\Slug;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\TagId;
 use AlexandreBulete\DddFoundation\Domain\Model\RecordsEvents;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 
 /**
  * A keyword. Created the first time a post is tagged with it — nobody fills a
  * tag list before writing — and identified by its slug: "Polar" and "polar"
- * are one tag.
+ * are one tag — within a language: a tag belongs to the language of the posts
+ * it was typed on, and has no translation (a keyword is typed anew in each
+ * language).
  */
 final class Tag
 {
@@ -27,11 +30,12 @@ final class Tag
         private(set) string $name,
         private(set) Slug $slug,
         private(set) \DateTimeImmutable $createdAt,
+        private(set) LocaleVO $locale,
     ) {}
 
-    public static function create(TagId $id, string $name, Slug $slug, \DateTimeImmutable $at): self
+    public static function create(TagId $id, string $name, Slug $slug, \DateTimeImmutable $at, LocaleVO $locale): self
     {
-        $tag = new self($id, self::assertName($name), $slug, $at);
+        $tag = new self($id, self::assertName($name), $slug, $at, $locale);
         $tag->recordEvent(new TagCreated((string) $id, $tag->name, $slug->value()));
 
         return $tag;

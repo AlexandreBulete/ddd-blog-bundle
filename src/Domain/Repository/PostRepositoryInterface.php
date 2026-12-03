@@ -6,10 +6,12 @@ namespace AlexandreBulete\DddBlogBundle\Domain\Repository;
 
 use AlexandreBulete\DddBlogBundle\Domain\Model\Post;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\CategoryId;
+use AlexandreBulete\DddBlogBundle\Domain\ValueObject\PostId;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\Slug;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\TagId;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\VisualId;
 use AlexandreBulete\DddFoundation\Domain\Repository\RepositoryInterface;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 
 /**
  * The narrowing methods return a narrowed copy, like filter(): they chain
@@ -23,7 +25,23 @@ interface PostRepositoryInterface extends RepositoryInterface
 
     public function remove(Post $post): void;
 
-    public function findBySlug(Slug $slug): ?Post;
+    /**
+     * Addresses are unique within a language: the same slug may hold one post
+     * per language.
+     */
+    public function findBySlug(Slug $slug, LocaleVO $locale): ?Post;
+
+    /**
+     * Posts written in that language only.
+     */
+    public function inLanguage(LocaleVO $locale): static;
+
+    /**
+     * The original first, then its translations by language.
+     *
+     * @return list<Post>
+     */
+    public function versionsOf(PostId $original): array;
 
     /**
      * Only what the public may read at that instant, most recent first.

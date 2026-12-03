@@ -38,7 +38,7 @@ final readonly class PostResourceFactory
 
         $resource = PostResource::fromModel($post, $names, $this->clock->now());
         if ($post->isVisibleAt($this->clock->now())) {
-            $resource->publicUrl = $this->pages->url('post', $post->slug->value());
+            $resource->publicUrl = $this->pages->url('post', $post->slug->value(), $post->locale->value());
         }
 
         return $this->pictured($this->labelled($resource), $post);

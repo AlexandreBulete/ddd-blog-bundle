@@ -25,7 +25,7 @@ final readonly class TagPostHandler
         $post = $this->posts->findById($command->id)
             ?? throw new EntityNotFoundException(Post::class, $command->id);
 
-        $post->tag($this->tags->resolve($command->tags, $this->clock->now()), $this->clock->now());
+        $post->tag($this->tags->resolve($command->tags, $post->locale, $this->clock->now()), $this->clock->now());
         $this->posts->save($post);
 
         return $post;

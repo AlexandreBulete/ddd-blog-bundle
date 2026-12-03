@@ -10,6 +10,7 @@ use AlexandreBulete\DddBlogBundle\Domain\Repository\CategoryRepositoryInterface;
 use AlexandreBulete\DddBlogBundle\Domain\Repository\PostRepositoryInterface;
 use AlexandreBulete\DddFoundation\Application\Command\AsCommandHandler;
 use AlexandreBulete\DddFoundation\Domain\Exception\EntityNotFoundException;
+use AlexandreBulete\DddFoundation\Domain\Exception\Translation\HasTranslationsException;
 
 #[AsCommandHandler]
 final readonly class RemoveCategoryHandler
@@ -23,6 +24,15 @@ final readonly class RemoveCategoryHandler
     {
         $category = $this->categories->findById($command->id)
             ?? throw new EntityNotFoundException(Category::class, $command->id);
+        if (!$category->isTranslation()) {
+            $translations = array_values(array_filter(
+                $this->categories->versionsOf($category->id),
+                static fn (Category $version): bool => $version->isTranslation(),
+            ));
+            if ($translations !== []) {
+                throw new HasTranslationsException(array_map(static fn (Category $version): string => $version->locale->value(), $translations));
+            }
+        }
 
         $posts = $this->posts->countFiledUnder($category->id);
         if ($posts > 0) {

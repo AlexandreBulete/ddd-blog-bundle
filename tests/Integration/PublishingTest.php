@@ -10,12 +10,18 @@ use AlexandreBulete\DddBlogBundle\Application\Command\ChangePostVisual\ChangePos
 use AlexandreBulete\DddBlogBundle\Application\Command\ChangePostVisual\ChangePostVisualHandler;
 use AlexandreBulete\DddBlogBundle\Application\Command\CreateCategory\CreateCategoryCommand;
 use AlexandreBulete\DddBlogBundle\Application\Command\CreateCategory\CreateCategoryHandler;
+use AlexandreBulete\DddBlogBundle\Application\Command\DeletePost\DeletePostCommand;
+use AlexandreBulete\DddBlogBundle\Application\Command\DeletePost\DeletePostHandler;
 use AlexandreBulete\DddBlogBundle\Application\Command\DraftPost\DraftPostCommand;
 use AlexandreBulete\DddBlogBundle\Application\Command\DraftPost\DraftPostHandler;
 use AlexandreBulete\DddBlogBundle\Application\Command\PublishPost\PublishPostCommand;
 use AlexandreBulete\DddBlogBundle\Application\Command\PublishPost\PublishPostHandler;
 use AlexandreBulete\DddBlogBundle\Application\Command\RemoveCategory\RemoveCategoryCommand;
 use AlexandreBulete\DddBlogBundle\Application\Command\RemoveCategory\RemoveCategoryHandler;
+use AlexandreBulete\DddBlogBundle\Application\Command\TranslateCategory\TranslateCategoryCommand;
+use AlexandreBulete\DddBlogBundle\Application\Command\TranslateCategory\TranslateCategoryHandler;
+use AlexandreBulete\DddBlogBundle\Application\Command\TranslatePost\TranslatePostCommand;
+use AlexandreBulete\DddBlogBundle\Application\Command\TranslatePost\TranslatePostHandler;
 use AlexandreBulete\DddBlogBundle\Application\Query\FindPublishedCategories\FindPublishedCategoriesHandler;
 use AlexandreBulete\DddBlogBundle\Application\Query\FindPublishedCategories\FindPublishedCategoriesQuery;
 use AlexandreBulete\DddBlogBundle\Application\Query\FindPublishedCategories\PublishedCategory;
@@ -23,6 +29,8 @@ use AlexandreBulete\DddBlogBundle\Application\Query\FindPublishedPost\FindPublis
 use AlexandreBulete\DddBlogBundle\Application\Query\FindPublishedPost\FindPublishedPostQuery;
 use AlexandreBulete\DddBlogBundle\Application\Query\FindPublishedPosts\FindPublishedPostsHandler;
 use AlexandreBulete\DddBlogBundle\Application\Query\FindPublishedPosts\FindPublishedPostsQuery;
+use AlexandreBulete\DddBlogBundle\Application\Query\FindPublishedPostVersions\FindPublishedPostVersionsHandler;
+use AlexandreBulete\DddBlogBundle\Application\Query\FindPublishedPostVersions\FindPublishedPostVersionsQuery;
 use AlexandreBulete\DddBlogBundle\Application\Service\CategoryGuard;
 use AlexandreBulete\DddBlogBundle\Application\Service\TagResolver;
 use AlexandreBulete\DddBlogBundle\Domain\Exception\NotFoundBySlugException;
@@ -33,13 +41,18 @@ use AlexandreBulete\DddBlogBundle\Domain\Model\Category;
 use AlexandreBulete\DddBlogBundle\Domain\Model\Post;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\CategoryId;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\Slug;
+use AlexandreBulete\DddBlogBundle\Domain\ValueObject\VisualId;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\DoctrineCategoryRepository;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\DoctrinePostRepository;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\DoctrineTagRepository;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Text\AsciiSlugGenerator;
 use AlexandreBulete\DddBlogBundle\Tests\Integration\Fixture\NullEventPublisher;
+use AlexandreBulete\DddFoundation\Domain\Exception\Translation\HasTranslationsException;
+use AlexandreBulete\DddFoundation\Domain\Exception\Translation\TranslationExistsException;
+use AlexandreBulete\DddFoundation\Domain\Exception\Translation\UnknownLocaleException;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
+use AlexandreBulete\DddFoundation\Infrastructure\Locale\ConfiguredLocales;
 use Doctrine\ORM\EntityManagerInterface;
-use AlexandreBulete\DddBlogBundle\Domain\ValueObject\VisualId;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -54,6 +67,7 @@ final class PublishingTest extends TestCase
     private DoctrinePostRepository $posts;
     private DoctrineCategoryRepository $categories;
     private DoctrineTagRepository $tags;
+    private ConfiguredLocales $locales;
 
     protected function setUp(): void
     {
@@ -63,6 +77,7 @@ final class PublishingTest extends TestCase
         $this->posts = new DoctrinePostRepository($this->em, $publisher);
         $this->categories = new DoctrineCategoryRepository($this->em, $publisher);
         $this->tags = new DoctrineTagRepository($this->em, $publisher);
+        $this->locales = new ConfiguredLocales(['fr', 'en'], BlogDatabase::DEFAULT_LOCALE);
     }
 
     protected function tearDown(): void
@@ -128,7 +143,7 @@ final class PublishingTest extends TestCase
         $this->draft('Brouillon', [$essays->id]);
         $this->em->clear();
 
-        $published = (new FindPublishedCategoriesHandler($this->posts, $this->categories, $this->clock))(new FindPublishedCategoriesQuery());
+        $published = (new FindPublishedCategoriesHandler($this->posts, $this->categories, $this->locales, $this->clock))(new FindPublishedCategoriesQuery());
 
         self::assertSame(
             ['Essais' => 1, 'Romans' => 2],
@@ -164,7 +179,7 @@ final class PublishingTest extends TestCase
         $this->em->clear();
 
         self::assertCount(2, $this->tags->withoutPagination());
-        $polar = $this->tags->findBySlug(Slug::fromString('polar'));
+        $polar = $this->tags->findBySlug(Slug::fromString('polar'), LocaleVO::fromString('fr'));
         self::assertNotNull($polar);
         self::assertSame('Polar', $polar->name);
         self::assertSame(['Second', 'Premier'], $this->titles(new FindPublishedPostsQuery(tagId: $polar->id)));
@@ -212,7 +227,7 @@ final class PublishingTest extends TestCase
         unset($draft);
         $this->em->clear();
 
-        $reference = $this->posts->findBySlug(Slug::fromString('reference'));
+        $reference = $this->posts->findBySlug(Slug::fromString('reference'), LocaleVO::fromString('fr'));
         self::assertNotNull($reference);
         $related = $this->posts->relatedTo($reference, $this->clock->now(), 3);
 
@@ -248,17 +263,115 @@ final class PublishingTest extends TestCase
         self::assertSame([], $this->posts->withVisual(VisualId::generate()));
     }
 
+    #[Test]
+    public function a_translation_has_its_own_address_in_its_language(): void
+    {
+        $original = $this->draft('Le Horla');
+        $this->publish($original);
+        $english = $this->translate($original, 'en');
+        $this->em->clear();
+
+        // Same slug, two languages; the English draft is not readable yet.
+        self::assertSame('fr', $this->findPublished('le-horla')->locale->value());
+        self::assertSame([], $this->titles(new FindPublishedPostsQuery(locale: LocaleVO::fromString('en'))));
+
+        $this->publish($english);
+        $this->em->clear();
+        self::assertSame('en', $this->findPublished('le-horla', 'en')->locale->value());
+        self::assertSame(['Le Horla'], $this->titles(new FindPublishedPostsQuery(locale: LocaleVO::fromString('en'))));
+
+        $versions = (new FindPublishedPostVersionsHandler($this->posts, $this->clock))(new FindPublishedPostVersionsQuery($english->id));
+        self::assertSame(['fr', 'en'], array_map(static fn (Post $p): string => $p->locale->value(), $versions));
+    }
+
+    #[Test]
+    public function one_version_per_language_of_the_site(): void
+    {
+        $original = $this->draft('Bel-Ami');
+        $this->translate($original, 'en');
+
+        try {
+            $this->translate($original, 'en');
+            self::fail('Expected the English version to exist already.');
+        } catch (TranslationExistsException $e) {
+            self::assertSame('en', $e->locale->value());
+        }
+
+        $this->expectException(UnknownLocaleException::class);
+        $this->translate($original, 'de');
+    }
+
+    #[Test]
+    public function a_translation_is_filed_under_the_translated_categories_only(): void
+    {
+        $novels = $this->category('Romans');
+        $essays = $this->category('Essais');
+        $englishNovels = $this->translateCategory($novels, 'en');
+
+        $english = $this->translate($this->draft('Une vie', [$novels->id, $essays->id], ['Polar']), 'en');
+
+        self::assertSame([(string) $englishNovels->id], array_map('strval', $english->categoryIds));
+        self::assertSame([], $english->tagIds);
+        self::assertTrue($english->isTranslation());
+    }
+
+    #[Test]
+    public function an_original_goes_after_its_translations(): void
+    {
+        $original = $this->draft('Pierre et Jean');
+        $english = $this->translate($original, 'en');
+        $delete = new DeletePostHandler($this->posts);
+
+        try {
+            $delete(new DeletePostCommand($original->id));
+            self::fail('Expected the original to be kept while translated.');
+        } catch (HasTranslationsException $e) {
+            self::assertSame(['en'], $e->locales);
+        }
+
+        $delete(new DeletePostCommand($english->id));
+        $delete(new DeletePostCommand($original->id));
+        $this->em->clear();
+        self::assertNull($this->posts->findById($original->id));
+    }
+
+    #[Test]
+    public function tags_and_lists_stay_in_their_language(): void
+    {
+        $this->publish($this->draft('Premier', tags: ['Polar']));
+        $this->publish($this->draft('First', tags: ['Polar'], locale: 'en'));
+        $this->em->clear();
+
+        $fr = $this->tags->findBySlug(Slug::fromString('polar'), LocaleVO::fromString('fr'));
+        $en = $this->tags->findBySlug(Slug::fromString('polar'), LocaleVO::fromString('en'));
+        self::assertNotNull($fr);
+        self::assertNotNull($en);
+        self::assertFalse($fr->id->equals($en->id));
+        self::assertSame(['Premier'], $this->titles(new FindPublishedPostsQuery()));
+        self::assertSame(['First'], $this->titles(new FindPublishedPostsQuery(locale: LocaleVO::fromString('en'))));
+    }
+
     /**
      * @param list<CategoryId> $categoryIds
      * @param list<string>     $tags
      */
-    private function draft(string $title, array $categoryIds = [], array $tags = [], string $body = 'Quelques mots.'): Post
+    private function draft(string $title, array $categoryIds = [], array $tags = [], string $body = 'Quelques mots.', ?string $locale = null): Post
     {
         $slugger = new AsciiSlugGenerator();
 
-        return (new DraftPostHandler($this->posts, $slugger, new CategoryGuard($this->categories), new TagResolver($this->tags, $slugger), $this->clock))(
-            new DraftPostCommand(title: $title, body: $body, categoryIds: $categoryIds, tags: $tags),
+        return (new DraftPostHandler($this->posts, $slugger, new CategoryGuard($this->categories), new TagResolver($this->tags, $slugger), $this->locales, $this->clock))(
+            new DraftPostCommand(title: $title, body: $body, categoryIds: $categoryIds, tags: $tags, locale: $locale === null ? null : LocaleVO::fromString($locale)),
         );
+    }
+
+    private function translate(Post $post, string $locale): Post
+    {
+        return (new TranslatePostHandler($this->posts, $this->categories, $this->locales, $this->clock))(new TranslatePostCommand($post->id, LocaleVO::fromString($locale)));
+    }
+
+    private function translateCategory(Category $category, string $locale): Category
+    {
+        return (new TranslateCategoryHandler($this->categories, $this->locales, $this->clock))(new TranslateCategoryCommand($category->id, LocaleVO::fromString($locale)));
     }
 
     private function publish(Post $post, ?\DateTimeImmutable $at = null): void
@@ -268,12 +381,12 @@ final class PublishingTest extends TestCase
 
     private function category(string $name): Category
     {
-        return (new CreateCategoryHandler($this->categories, new AsciiSlugGenerator(), $this->clock))(new CreateCategoryCommand($name));
+        return (new CreateCategoryHandler($this->categories, new AsciiSlugGenerator(), $this->locales, $this->clock))(new CreateCategoryCommand($name));
     }
 
     private function published(FindPublishedPostsQuery $query): DoctrinePostRepository
     {
-        $result = (new FindPublishedPostsHandler($this->posts, $this->clock))($query);
+        $result = (new FindPublishedPostsHandler($this->posts, $this->locales, $this->clock))($query);
         self::assertInstanceOf(DoctrinePostRepository::class, $result);
 
         return $result;
@@ -287,9 +400,9 @@ final class PublishingTest extends TestCase
         return array_map(static fn (Post $p): string => $p->title, iterator_to_array($this->published($query), false));
     }
 
-    private function findPublished(string $slug): Post
+    private function findPublished(string $slug, ?string $locale = null): Post
     {
-        return (new FindPublishedPostHandler($this->posts, $this->clock))(new FindPublishedPostQuery(Slug::fromString($slug)));
+        return (new FindPublishedPostHandler($this->posts, $this->locales, $this->clock))(new FindPublishedPostQuery(Slug::fromString($slug), $locale === null ? null : LocaleVO::fromString($locale)));
     }
 
     private function assertNotFound(string $slug): void

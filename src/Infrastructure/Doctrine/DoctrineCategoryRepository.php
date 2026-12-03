@@ -7,10 +7,14 @@ namespace AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine;
 use AlexandreBulete\DddBlogBundle\Domain\Model\Category;
 use AlexandreBulete\DddBlogBundle\Domain\Repository\CategoryRepositoryInterface;
 use AlexandreBulete\DddBlogBundle\Domain\Service\DomainEventPublisherInterface;
+use AlexandreBulete\DddBlogBundle\Domain\ValueObject\CategoryId;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\Slug;
+use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\CategoryIdType;
+use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\LocaleType;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\SlugType;
 use AlexandreBulete\DddDoctrineBridge\DoctrineRepository;
 use AlexandreBulete\DddFoundation\Domain\ValueObject\IdentifierVO;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -50,15 +54,34 @@ final class DoctrineCategoryRepository extends DoctrineRepository implements Cat
         return $this->em->find(Category::class, $id->value());
     }
 
-    public function findBySlug(Slug $slug): ?Category
+    public function findBySlug(Slug $slug, LocaleVO $locale): ?Category
     {
         $category = $this->query()
             ->andWhere(self::ALIAS . '.slug = :slug')
+            ->andWhere(self::ALIAS . '.locale = :locale')
             ->setParameter('slug', $slug, SlugType::NAME)
+            ->setParameter('locale', $locale, LocaleType::NAME)
             ->getQuery()
             ->getOneOrNullResult();
 
         return $category instanceof Category ? $category : null;
+    }
+
+    public function versionsOf(CategoryId $original): array
+    {
+        /** @var list<Category> $categories */
+        $categories = $this->em->createQueryBuilder()
+            ->select(self::ALIAS)
+            ->from(Category::class, self::ALIAS)
+            ->where(self::ALIAS . '.id = :original')
+            ->orWhere(self::ALIAS . '.translationOf = :original')
+            ->setParameter('original', $original, CategoryIdType::NAME)
+            ->getQuery()
+            ->getResult();
+
+        usort($categories, static fn (Category $a, Category $b): int => [$a->isTranslation(), $a->locale->value()] <=> [$b->isTranslation(), $b->locale->value()]);
+
+        return $categories;
     }
 
     public function findByIds(array $ids): array

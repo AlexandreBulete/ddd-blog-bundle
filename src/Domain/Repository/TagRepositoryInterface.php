@@ -8,6 +8,7 @@ use AlexandreBulete\DddBlogBundle\Domain\Model\Tag;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\Slug;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\TagId;
 use AlexandreBulete\DddFoundation\Domain\Repository\RepositoryInterface;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 
 /**
  * @extends RepositoryInterface<Tag>
@@ -18,7 +19,7 @@ interface TagRepositoryInterface extends RepositoryInterface
 
     public function remove(Tag $tag): void;
 
-    public function findBySlug(Slug $slug): ?Tag;
+    public function findBySlug(Slug $slug, LocaleVO $locale): ?Tag;
 
     /**
      * In the order of the identifiers given; unknown ones are left out.

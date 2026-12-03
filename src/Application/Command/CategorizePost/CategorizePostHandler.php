@@ -25,7 +25,7 @@ final readonly class CategorizePostHandler
         $post = $this->posts->findById($command->id)
             ?? throw new EntityNotFoundException(Post::class, $command->id);
 
-        $post->categorize($this->categories->existing($command->categoryIds), $this->clock->now());
+        $post->categorize($this->categories->existing($command->categoryIds, $post->locale), $this->clock->now());
         $this->posts->save($post);
 
         return $post;

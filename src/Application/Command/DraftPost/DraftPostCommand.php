@@ -9,6 +9,7 @@ use AlexandreBulete\DddBlogBundle\Domain\ValueObject\AuthorId;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\CategoryId;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\Slug;
 use AlexandreBulete\DddFoundation\Application\Command\CommandInterface;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 
 /**
  * Starts a post. Nothing is public until it is published.
@@ -30,5 +31,7 @@ final readonly class DraftPostCommand implements CommandInterface
         public ?AuthorId $authorId = null,
         public array $categoryIds = [],
         public array $tags = [],
+        /** The site's default language when null. */
+        public ?LocaleVO $locale = null,
     ) {}
 }

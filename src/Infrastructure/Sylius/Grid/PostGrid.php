@@ -6,11 +6,12 @@ namespace AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Grid;
 
 use AlexandreBulete\DddBlogBundle\Infrastructure\Media\PostVisuals;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Resource\PostResource;
-use Sylius\Bundle\GridBundle\Builder\ActionGroup\ItemActionGroup;
-use Sylius\Bundle\GridBundle\Builder\ActionGroup\MainActionGroup;
+use AlexandreBulete\DddFoundation\Application\Locale\LocalesInterface;
 use Sylius\Bundle\GridBundle\Builder\Action\CreateAction;
 use Sylius\Bundle\GridBundle\Builder\Action\DeleteAction;
 use Sylius\Bundle\GridBundle\Builder\Action\UpdateAction;
+use Sylius\Bundle\GridBundle\Builder\ActionGroup\ItemActionGroup;
+use Sylius\Bundle\GridBundle\Builder\ActionGroup\MainActionGroup;
 use Sylius\Bundle\GridBundle\Builder\Field\DateTimeField;
 use Sylius\Bundle\GridBundle\Builder\Field\StringField;
 use Sylius\Bundle\GridBundle\Builder\Field\TwigField;
@@ -29,6 +30,7 @@ class PostGrid extends AbstractGrid implements ResourceAwareGridInterface
      */
     public function __construct(
         private readonly array $limits,
+        private readonly ?LocalesInterface $locales = null,
         private readonly ?PostVisuals $visuals = null,
     ) {}
 
@@ -48,6 +50,11 @@ class PostGrid extends AbstractGrid implements ResourceAwareGridInterface
             ->orderBy('updatedAt', 'desc')
             ->addFilter(StringFilter::create('title', ['title']))
             ->addField(StringField::create('title')->setLabel('blog.post.title')->setSortable(true))
+        ;
+        if ($this->locales?->isMultilingual() === true) {
+            $gridBuilder->addField(StringField::create('locale')->setLabel('blog.locale')->setSortable(true));
+        }
+        $gridBuilder
             ->addField(TwigField::create('status', '@DddSylius/admin/grid/field/status.html.twig')->setLabel('blog.post.status')->setPath('adminStatus'))
             ->addField(DateTimeField::create('publishAt')->setLabel('blog.post.published_at')->setPath('publishAt')->setSortable(true, 'publishedAt'))
             ->addField(TwigField::create('featured', '@SyliusBootstrapAdminUi/shared/grid/field/boolean.html.twig')->setLabel('blog.post.featured')->setSortable(true))

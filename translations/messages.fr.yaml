@@ -1,4 +1,5 @@
 blog:
+    locale: Langue
     section:
         content: Contenu
         publication: Publication
@@ -6,6 +7,7 @@ blog:
         classification: Classement
         address: Adresse
         category: La catégorie
+        translations: Traductions
     ui:
         posts: Articles
         post: article

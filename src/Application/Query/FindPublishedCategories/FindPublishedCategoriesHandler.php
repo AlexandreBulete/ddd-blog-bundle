@@ -7,6 +7,7 @@ namespace AlexandreBulete\DddBlogBundle\Application\Query\FindPublishedCategorie
 use AlexandreBulete\DddBlogBundle\Domain\Repository\CategoryRepositoryInterface;
 use AlexandreBulete\DddBlogBundle\Domain\Repository\PostRepositoryInterface;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\CategoryId;
+use AlexandreBulete\DddFoundation\Application\Locale\LocalesInterface;
 use AlexandreBulete\DddFoundation\Application\Query\AsQueryHandler;
 use Psr\Clock\ClockInterface;
 
@@ -16,6 +17,7 @@ final readonly class FindPublishedCategoriesHandler
     public function __construct(
         private PostRepositoryInterface $posts,
         private CategoryRepositoryInterface $categories,
+        private LocalesInterface $locales,
         private ClockInterface $clock,
     ) {}
 
@@ -29,9 +31,12 @@ final readonly class FindPublishedCategoriesHandler
             return [];
         }
 
+        $locale = $query->locale ?? $this->locales->default();
         $published = [];
         foreach ($this->categories->findByIds(array_map(CategoryId::fromString(...), array_map('strval', array_keys($counts)))) as $category) {
-            $published[] = new PublishedCategory($category, $counts[(string) $category->id]);
+            if ($category->locale->equals($locale)) {
+                $published[] = new PublishedCategory($category, $counts[(string) $category->id]);
+            }
         }
         usort($published, static fn (PublishedCategory $a, PublishedCategory $b): int => strcmp(mb_strtolower($a->category->name), mb_strtolower($b->category->name)));
 

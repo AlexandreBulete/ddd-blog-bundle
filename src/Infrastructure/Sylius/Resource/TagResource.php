@@ -42,6 +42,7 @@ final class TagResource implements ResourceInterface
         #[Assert\Length(max: Tag::NAME_MAX_LENGTH)]
         public ?string $name = null,
         public ?string $slug = null,
+        public ?string $locale = null,
     ) {}
 
     public function getId(): ?AbstractUid
@@ -51,6 +52,6 @@ final class TagResource implements ResourceInterface
 
     public static function fromModel(Tag $tag): self
     {
-        return new self(id: $tag->id->value(), name: $tag->name, slug: $tag->slug->value());
+        return new self(id: $tag->id->value(), name: $tag->name, slug: $tag->slug->value(), locale: $tag->locale->value());
     }
 }

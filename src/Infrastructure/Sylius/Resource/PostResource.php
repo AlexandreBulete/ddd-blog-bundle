@@ -13,13 +13,15 @@ use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\State\Processor\UpdatePo
 use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\State\Provider\PostItemProvider;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Symfony\Form\Type\PostType;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Symfony\Validator\UniqueSlug;
+use AlexandreBulete\DddSyliusBundle\Admin\View\AdminRecordInterface;
+use AlexandreBulete\DddSyliusBundle\Admin\View\StatusBadge;
+use AlexandreBulete\DddSyliusBundle\Translation\TranslatableResourceInterface;
+use AlexandreBulete\DddSyliusBundle\Translation\TranslationVersion;
 use Sylius\Resource\Metadata\AsResource;
 use Sylius\Resource\Metadata\Create;
 use Sylius\Resource\Metadata\Delete;
 use Sylius\Resource\Metadata\Index;
 use Sylius\Resource\Metadata\Update;
-use AlexandreBulete\DddSyliusBundle\Admin\View\AdminRecordInterface;
-use AlexandreBulete\DddSyliusBundle\Admin\View\StatusBadge;
 use Sylius\Resource\Model\ResourceInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\Uid\AbstractUid;
@@ -47,7 +49,7 @@ use Symfony\Component\Validator\Constraints as Assert;
     ],
 )]
 #[UniqueSlug('post')]
-final class PostResource implements ResourceInterface, AdminRecordInterface
+final class PostResource implements ResourceInterface, AdminRecordInterface, TranslatableResourceInterface
 {
     /**
      * @param list<string> $categoryIds
@@ -79,11 +81,32 @@ final class PostResource implements ResourceInterface, AdminRecordInterface
         public ?string $visualId = null,
         public ?string $statusTone = null,
         public ?string $publicUrl = null,
+        public ?string $locale = null,
+        // The translations card, when the site has several languages.
+        /** @var list<TranslationVersion> */
+        public array $versions = [],
+        /** @var list<string> */
+        public array $missingLocales = [],
     ) {}
 
     public function getId(): ?AbstractUid
     {
         return $this->id;
+    }
+
+    public function translationSubjectId(): ?string
+    {
+        return $this->id === null ? null : (string) $this->id;
+    }
+
+    public function translationVersions(): array
+    {
+        return $this->versions;
+    }
+
+    public function missingLocales(): array
+    {
+        return $this->missingLocales;
     }
 
     public function adminLabel(): ?string
@@ -119,6 +142,7 @@ final class PostResource implements ResourceInterface, AdminRecordInterface
             featured: $post->featured,
             updatedAt: $post->updatedAt ?? $post->createdAt,
             visualId: $post->visual === null ? null : (string) $post->visual,
+            locale: $post->locale->value(),
             statusLabel: 'blog.post.status_' . ($post->isScheduledAt($now) ? 'scheduled' : $post->status->value),
             statusTone: match (true) {
                 $post->isScheduledAt($now) => StatusBadge::INFO,

@@ -9,6 +9,7 @@ use AlexandreBulete\DddBlogBundle\Domain\ValueObject\CategoryId;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\TagId;
 use AlexandreBulete\DddFoundation\Application\Authorization\PublicAccess;
 use AlexandreBulete\DddFoundation\Application\Query\QueryInterface;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 
 /**
  * What the public may read now, most recent first: a category page, a tag
@@ -27,5 +28,7 @@ final readonly class FindPublishedPostsQuery implements QueryInterface
         public ?TagId $tagId = null,
         public bool $featuredOnly = false,
         public ?string $search = null,
+        /** The site's default language when null. */
+        public ?LocaleVO $locale = null,
     ) {}
 }

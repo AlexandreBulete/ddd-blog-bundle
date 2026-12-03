@@ -8,6 +8,7 @@ use AlexandreBulete\DddBlogBundle\Domain\Model\Post;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\Slug;
 use AlexandreBulete\DddFoundation\Application\Authorization\PublicAccess;
 use AlexandreBulete\DddFoundation\Application\Query\QueryInterface;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 
 /**
  * One post the public may read now. A draft, a scheduled or an archived post
@@ -20,5 +21,7 @@ final readonly class FindPublishedPostQuery implements QueryInterface
 {
     public function __construct(
         public Slug $slug,
+        /** The site's default language when null. */
+        public ?LocaleVO $locale = null,
     ) {}
 }

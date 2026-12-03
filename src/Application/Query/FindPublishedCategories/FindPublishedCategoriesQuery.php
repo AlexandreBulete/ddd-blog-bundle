@@ -6,6 +6,7 @@ namespace AlexandreBulete\DddBlogBundle\Application\Query\FindPublishedCategorie
 
 use AlexandreBulete\DddFoundation\Application\Authorization\PublicAccess;
 use AlexandreBulete\DddFoundation\Application\Query\QueryInterface;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 
 /**
  * The categories a reader can browse: those holding at least one post the
@@ -18,4 +19,8 @@ use AlexandreBulete\DddFoundation\Application\Query\QueryInterface;
 #[PublicAccess]
 final readonly class FindPublishedCategoriesQuery implements QueryInterface
 {
+    public function __construct(
+        /** The site's default language when null. */
+        public ?LocaleVO $locale = null,
+    ) {}
 }

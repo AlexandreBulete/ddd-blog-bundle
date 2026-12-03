@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AlexandreBulete\DddBlogBundle\Application\Query\FindPublishedPosts;
 
 use AlexandreBulete\DddBlogBundle\Domain\Repository\PostRepositoryInterface;
+use AlexandreBulete\DddFoundation\Application\Locale\LocalesInterface;
 use AlexandreBulete\DddFoundation\Application\Query\AsQueryHandler;
 use Psr\Clock\ClockInterface;
 
@@ -13,12 +14,13 @@ final readonly class FindPublishedPostsHandler
 {
     public function __construct(
         private PostRepositoryInterface $posts,
+        private LocalesInterface $locales,
         private ClockInterface $clock,
     ) {}
 
     public function __invoke(FindPublishedPostsQuery $query): PostRepositoryInterface
     {
-        $posts = $this->posts->visibleAt($this->clock->now());
+        $posts = $this->posts->visibleAt($this->clock->now())->inLanguage($query->locale ?? $this->locales->default());
         if ($query->categoryId !== null) {
             $posts = $posts->filedUnder($query->categoryId);
         }

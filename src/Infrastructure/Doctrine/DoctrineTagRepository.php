@@ -8,9 +8,11 @@ use AlexandreBulete\DddBlogBundle\Domain\Model\Tag;
 use AlexandreBulete\DddBlogBundle\Domain\Repository\TagRepositoryInterface;
 use AlexandreBulete\DddBlogBundle\Domain\Service\DomainEventPublisherInterface;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\Slug;
+use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\LocaleType;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\Type\SlugType;
 use AlexandreBulete\DddDoctrineBridge\DoctrineRepository;
 use AlexandreBulete\DddFoundation\Domain\ValueObject\IdentifierVO;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -50,11 +52,13 @@ final class DoctrineTagRepository extends DoctrineRepository implements TagRepos
         return $this->em->find(Tag::class, $id->value());
     }
 
-    public function findBySlug(Slug $slug): ?Tag
+    public function findBySlug(Slug $slug, LocaleVO $locale): ?Tag
     {
         $tag = $this->query()
             ->andWhere(self::ALIAS . '.slug = :slug')
+            ->andWhere(self::ALIAS . '.locale = :locale')
             ->setParameter('slug', $slug, SlugType::NAME)
+            ->setParameter('locale', $locale, LocaleType::NAME)
             ->getQuery()
             ->getOneOrNullResult();
 

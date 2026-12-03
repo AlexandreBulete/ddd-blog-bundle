@@ -14,8 +14,10 @@ application, which asks the public queries and prints the result.
 composer require alexandrebulete/ddd-blog-bundle
 ```
 
-The Flex recipe registers the bundle. Its tables (`blog_*`) come with its own
-migrations: `bin/console doctrine:migrations:migrate`, nothing to diff.
+The Flex recipe registers the bundle and imports its back-office routes
+(`config/routes/blog.yaml`: starting a translation). Its tables (`blog_*`)
+come with its own migrations: `bin/console doctrine:migrations:migrate`,
+nothing to diff.
 
 Requires ddd-foundation, ddd-symfony-bundle, ddd-doctrine-bundle and
 ddd-sylius-bundle.
@@ -27,6 +29,8 @@ ddd-sylius-bundle.
 | `Post` | title, slug, excerpt, Markdown body, author id, status, publication date, featured, category ids, tag ids, visual id |
 | `Category` | name, slug, description — flat, no hierarchy |
 | `Tag` | name, slug — created the first time a post is tagged with it |
+
+Each of them is in one language (`locale`).
 
 - **Several categories per post**, in the order given: the first is the main
   one, for a theme that shows a single category.
@@ -40,17 +44,42 @@ ddd-sylius-bundle.
 - A published post cannot be emptied or deleted (unpublish or archive first);
   a category or tag still carried by posts cannot be removed.
 
+## Languages
+
+One record per language, as in ddd-page-bundle: a translation is another
+post (or category) in another language, pointing to its original
+(`translationOf`), with its own address, status and publication date.
+
+- **Addresses are unique within a language**: `/blog/x` and `/en/blog/x` may
+  share their slug.
+- `TranslatePost` starts a **draft** copy in a language the site is written
+  in (`LocalesInterface`), one per language. It is filed under the versions,
+  in that language, of the original's categories — a category not translated
+  yet is left out — and has **no tags**: a keyword is typed in its own
+  language.
+- **Categories** translate (`TranslateCategory`), **tags** do not: a tag
+  belongs to the language of the posts it was typed on.
+- An original with translations cannot be deleted before them.
+- Public queries take an optional `locale`, the site's default otherwise.
+  `FindPublishedPostVersions` lists the languages a reader can switch to;
+  "read also" stays in the post's language.
+- In the back office, with several languages: a Language column in the grids
+  and a translations card on posts and categories (ddd-sylius-bundle).
+
+The migration gives existing rows the site's default language
+(`%kernel.default_locale%`), which stays the column's default.
+
 ## Use cases
 
 Commands: `DraftPost`, `RetitlePost`, `ChangePostSlug`, `RewritePost`,
 `CategorizePost`, `TagPost`, `PublishPost` (now or `publishAt`),
 `UnpublishPost`, `ArchivePost`, `FeaturePost`, `UnfeaturePost`,
-`ChangePostVisual`, `DeletePost`;
+`ChangePostVisual`, `TranslatePost`, `DeletePost`;
 `CreateCategory`, `RenameCategory`, `DescribeCategory`, `ChangeCategorySlug`,
-`RemoveCategory`; `RenameTag`, `RemoveTag`.
+`TranslateCategory`, `RemoveCategory`; `RenameTag`, `RemoveTag`.
 
-Back-office queries: `FindPosts`, `FindPost`, `FindCategories`,
-`FindCategory`, `FindTags`, `FindTag`.
+Back-office queries: `FindPosts`, `FindPost`, `FindPostVersions`,
+`FindCategories`, `FindCategory`, `FindTags`, `FindTag`.
 
 Public queries (`#[PublicAccess]`, open to any visitor, signed in or not):
 
@@ -60,6 +89,7 @@ Public queries (`#[PublicAccess]`, open to any visitor, signed in or not):
 | `FindPublishedPost` | one post by slug; a draft or a scheduled post is *not found* |
 | `FindRelatedPosts` | "read also": sharing the most categories and tags, topped up with the latest |
 | `FindPublishedCategories` | the categories holding visible posts, with their count, by name: a category menu that never leads to an empty page |
+| `FindPublishedPostVersions`, `FindCategoryVersions` | the languages of a post or category, for a language switch and `hreflang` |
 | `FindCategoryBySlug`, `FindTagBySlug` | resolve a URL segment (404 when unknown) |
 | `FindCategoriesByIds`, `FindTagsByIds` | the categories and tags of a post, in its order |
 

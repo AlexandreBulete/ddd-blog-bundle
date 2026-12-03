@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Grid;
 
 use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Resource\TagResource;
-use Sylius\Bundle\GridBundle\Builder\ActionGroup\ItemActionGroup;
+use AlexandreBulete\DddFoundation\Application\Locale\LocalesInterface;
 use Sylius\Bundle\GridBundle\Builder\Action\DeleteAction;
 use Sylius\Bundle\GridBundle\Builder\Action\UpdateAction;
+use Sylius\Bundle\GridBundle\Builder\ActionGroup\ItemActionGroup;
 use Sylius\Bundle\GridBundle\Builder\Field\StringField;
 use Sylius\Bundle\GridBundle\Builder\Filter\StringFilter;
 use Sylius\Bundle\GridBundle\Grid\AbstractGrid;
@@ -21,6 +22,7 @@ class TagGrid extends AbstractGrid implements ResourceAwareGridInterface
      */
     public function __construct(
         private readonly array $limits,
+        private readonly ?LocalesInterface $locales = null,
     ) {}
 
     public static function getName(): string
@@ -36,6 +38,11 @@ class TagGrid extends AbstractGrid implements ResourceAwareGridInterface
             ->orderBy('name', 'asc')
             ->addFilter(StringFilter::create('name', ['name']))
             ->addField(StringField::create('name')->setLabel('blog.tag.name')->setSortable(true))
+        ;
+        if ($this->locales?->isMultilingual() === true) {
+            $gridBuilder->addField(StringField::create('locale')->setLabel('blog.locale')->setSortable(true));
+        }
+        $gridBuilder
             ->addField(StringField::create('slug')->setLabel('blog.slug.label')->setSortable(true))
             ->addActionGroup(ItemActionGroup::create(UpdateAction::create(), DeleteAction::create()))
         ;

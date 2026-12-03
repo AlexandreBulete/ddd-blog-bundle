@@ -9,13 +9,19 @@ use AlexandreBulete\DddBlogBundle\Domain\Event\CategoryDescribed;
 use AlexandreBulete\DddBlogBundle\Domain\Event\CategoryRemoved;
 use AlexandreBulete\DddBlogBundle\Domain\Event\CategoryRenamed;
 use AlexandreBulete\DddBlogBundle\Domain\Event\CategorySlugChanged;
+use AlexandreBulete\DddBlogBundle\Domain\Event\CategoryTranslated;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\CategoryId;
 use AlexandreBulete\DddBlogBundle\Domain\ValueObject\Slug;
+use AlexandreBulete\DddFoundation\Domain\Exception\Translation\SameLanguageException;
 use AlexandreBulete\DddFoundation\Domain\Model\RecordsEvents;
+use AlexandreBulete\DddFoundation\Domain\ValueObject\LocaleVO;
 
 /**
  * A heading posts are filed under. Flat: no parent category — a hierarchy is
  * added the day a second project needs one, not before.
+ *
+ * In one language, like the posts filed under it; a translation is another
+ * category pointing to its original.
  */
 final class Category
 {
@@ -31,14 +37,44 @@ final class Category
         private(set) ?string $description,
         private(set) \DateTimeImmutable $createdAt,
         private(set) ?\DateTimeImmutable $updatedAt,
+        private(set) LocaleVO $locale,
+        private(set) ?CategoryId $translationOf,
     ) {}
 
-    public static function create(CategoryId $id, string $name, Slug $slug, ?string $description, \DateTimeImmutable $at): self
+    public static function create(CategoryId $id, string $name, Slug $slug, ?string $description, \DateTimeImmutable $at, LocaleVO $locale): self
     {
-        $category = new self($id, self::assertName($name), $slug, self::normalizeDescription($description), $at, null);
+        $category = new self($id, self::assertName($name), $slug, self::normalizeDescription($description), $at, null, $locale, null);
         $category->recordEvent(new CategoryCreated((string) $id, $category->name, $slug->value()));
 
         return $category;
+    }
+
+    /**
+     * This category in another language, to rename: same name, address and
+     * description until rewritten. Always points to the original.
+     */
+    public function translateInto(CategoryId $id, LocaleVO $locale, \DateTimeImmutable $at): self
+    {
+        if ($locale->equals($this->locale)) {
+            throw new SameLanguageException($locale);
+        }
+
+        $original = $this->originalId();
+        $category = new self($id, $this->name, $this->slug, $this->description, $at, null, $locale, $original);
+        $category->recordEvent(new CategoryCreated((string) $id, $category->name, $this->slug->value()));
+        $category->recordEvent(new CategoryTranslated((string) $id, (string) $original, $locale->value()));
+
+        return $category;
+    }
+
+    public function originalId(): CategoryId
+    {
+        return $this->translationOf ?? $this->id;
+    }
+
+    public function isTranslation(): bool
+    {
+        return $this->translationOf !== null;
     }
 
     public function rename(string $name, \DateTimeImmutable $at): void

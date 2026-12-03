@@ -24,6 +24,8 @@ return static function (ContainerConfigurator $container): void {
     $services->load('AlexandreBulete\\DddBlogBundle\\Infrastructure\\Sylius\\', $src . '/Infrastructure/Sylius/')
         ->exclude([$src . '/Infrastructure/Sylius/Resource/PostResource.php', $src . '/Infrastructure/Sylius/Resource/CategoryResource.php', $src . '/Infrastructure/Sylius/Resource/TagResource.php']);
     $services->load('AlexandreBulete\\DddBlogBundle\\Infrastructure\\Symfony\\Form\\', $src . '/Infrastructure/Symfony/Form/');
+    $services->load('AlexandreBulete\\DddBlogBundle\\Infrastructure\\Symfony\\Controller\\', $src . '/Infrastructure/Symfony/Controller/')
+        ->tag('controller.service_arguments');
 
     foreach ([PostGrid::class, CategoryGrid::class, TagGrid::class] as $grid) {
         $services->set($grid)->arg('$limits', param('blog.admin.grid_limits'));
