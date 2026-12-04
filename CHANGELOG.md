@@ -1,3 +1,17 @@
+## [2.1.0] - 2026-12-04
+
+### 🚀 Features
+
+- Address changes carry their language
+
+### 📚 Documentation
+
+- Update CHANGELOG.md for 2.0.0
+## [2.0.1] - 2026-12-03
+
+### 🚜 Refactor
+
+- The locale column default comes from ddd-doctrine-bridge
 ## [2.0.0] - 2026-12-03
 
 ### 🚀 Features
