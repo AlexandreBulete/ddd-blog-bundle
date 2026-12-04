@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AlexandreBulete\DddBlogBundle\Tests\Integration;
 
+use AlexandreBulete\DddBlogBundle\Application\Check\CategoryChecker;
+use AlexandreBulete\DddBlogBundle\Application\Check\PostChecker;
 use AlexandreBulete\DddBlogBundle\Application\Command\CategorizePost\CategorizePostCommand;
 use AlexandreBulete\DddBlogBundle\Application\Command\CategorizePost\CategorizePostHandler;
 use AlexandreBulete\DddBlogBundle\Application\Command\ChangePostVisual\ChangePostVisualCommand;
@@ -47,6 +49,8 @@ use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\DoctrinePostRepository
 use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\DoctrineTagRepository;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Text\AsciiSlugGenerator;
 use AlexandreBulete\DddBlogBundle\Tests\Integration\Fixture\NullEventPublisher;
+use AlexandreBulete\DddFoundation\Application\Check\CheckStatus;
+use AlexandreBulete\DddFoundation\Application\Check\ContentCheck;
 use AlexandreBulete\DddFoundation\Domain\Exception\Translation\HasTranslationsException;
 use AlexandreBulete\DddFoundation\Domain\Exception\Translation\TranslationExistsException;
 use AlexandreBulete\DddFoundation\Domain\Exception\Translation\UnknownLocaleException;
@@ -56,6 +60,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Uid\Ulid;
 
 /**
  * The use cases against a real database: what the public sees, when.
@@ -377,6 +382,54 @@ final class PublishingTest extends TestCase
         self::assertFalse($fr->id->equals($en->id));
         self::assertSame(['Premier'], $this->titles(new FindPublishedPostsQuery()));
         self::assertSame(['First'], $this->titles(new FindPublishedPostsQuery(locale: LocaleVO::fromString('en'))));
+    }
+
+    #[Test]
+    public function a_post_is_checked_with_its_text_its_categories_and_its_translations(): void
+    {
+        $post = $this->draft('Lire', body: 'Quelques mots, sans lien.');
+        $this->publish($post);
+        $translation = $this->translate($post, 'en');
+        $category = $this->category('Romans');
+        $translatedCategory = $this->translateCategory($category, 'en');
+        $this->em->clear();
+
+        $checks = (new PostChecker($this->posts, $this->locales, $this->clock, 300))->check(PostChecker::KIND, [(string) $post->id, (string) $translation->id, 'unknown']);
+
+        self::assertSame([(string) $post->id, (string) $translation->id], array_keys($checks));
+        $original = self::byId($checks[(string) $post->id]);
+        self::assertSame(CheckStatus::Review, $original['text.words']->status);
+        self::assertSame(CheckStatus::Review, $original['text.internal_link']->status);
+        self::assertSame(CheckStatus::Review, $original['blog.category']->status);
+        // The English version exists, but is a copy, offline.
+        self::assertTrue($original['translation.versions']->isOk());
+        self::assertSame(CheckStatus::Review, $original['translation.translated']->status);
+        $english = self::byId($checks[(string) $translation->id]);
+        self::assertSame(CheckStatus::Review, $english['translation.translated']->status);
+        self::assertSame(CheckStatus::Review, $english['translation.online']->status);
+
+        // The back office spells the same id as a ULID: the answer comes under it.
+        $asUlid = Ulid::fromString((string) $post->id)->toBase32();
+        self::assertSame([$asUlid], array_keys((new PostChecker($this->posts, $this->locales, $this->clock, 300))->check(PostChecker::KIND, [$asUlid])));
+
+        $categories = (new CategoryChecker($this->categories, $this->locales))->check(CategoryChecker::KIND, [(string) $translatedCategory->id]);
+        self::assertSame('translation.translated', $categories[(string) $translatedCategory->id][0]->id);
+        self::assertSame(CheckStatus::Review, $categories[(string) $translatedCategory->id][0]->status);
+    }
+
+    /**
+     * @param list<ContentCheck> $checks
+     *
+     * @return array<string, ContentCheck>
+     */
+    private static function byId(array $checks): array
+    {
+        $byId = [];
+        foreach ($checks as $check) {
+            $byId[$check->id] = $check;
+        }
+
+        return $byId;
     }
 
     /**

@@ -6,6 +6,9 @@ namespace AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Grid;
 
 use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Resource\CategoryResource;
 use AlexandreBulete\DddFoundation\Application\Locale\LocalesInterface;
+use AlexandreBulete\DddSyliusBundle\Grid\ChecksField;
+use AlexandreBulete\DddSyliusBundle\Grid\LocaleFilter;
+use AlexandreBulete\DddSyliusBundle\Grid\TranslationsField;
 use Sylius\Bundle\GridBundle\Builder\Action\CreateAction;
 use Sylius\Bundle\GridBundle\Builder\Action\DeleteAction;
 use Sylius\Bundle\GridBundle\Builder\Action\UpdateAction;
@@ -16,8 +19,6 @@ use Sylius\Bundle\GridBundle\Builder\Filter\StringFilter;
 use Sylius\Bundle\GridBundle\Grid\AbstractGrid;
 use Sylius\Bundle\GridBundle\Grid\ResourceAwareGridInterface;
 use Sylius\Component\Grid\Builder\GridBuilderInterface;
-use AlexandreBulete\DddSyliusBundle\Grid\LocaleFilter;
-use AlexandreBulete\DddSyliusBundle\Grid\TranslationsField;
 
 class CategoryGrid extends AbstractGrid implements ResourceAwareGridInterface
 {
@@ -49,7 +50,9 @@ class CategoryGrid extends AbstractGrid implements ResourceAwareGridInterface
             $gridBuilder
                 ->addFilter(LocaleFilter::create($this->locales, 'blog.locale'))
                 ->addField(StringField::create('locale')->setLabel('blog.locale')->setSortable(true))
-                ->addField(TranslationsField::create('blog_admin_category_update'));
+                ->addField(TranslationsField::create('blog_admin_category_update'))
+                // Its only checks are those of its translations.
+                ->addField(ChecksField::create());
         }
         $gridBuilder
             ->addField(StringField::create('slug')->setLabel('blog.slug.label')->setSortable(true))

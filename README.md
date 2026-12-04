@@ -143,10 +143,26 @@ blog:
     admin:
         enabled: true          # Sylius screens; false for a headless setup
         grid_limits: [20, 50, 100]
+    checks:
+        post_min_words: 300    # below it, a post's text is to review
     public_routes:             # routes taking a `slug`; the back office prefixes
         post: blog_post        # the slug field with the address and links to
         category: blog_category # the published page. Unset: neither.
 ```
+
+## Checks
+
+What a content lacks, as explicit checks (`FindContentChecksQuery` from
+`ddd-foundation`, shown by `ddd-sylius-bundle` in the edition screen and as a
+"7/9" column in the lists):
+
+- **Posts** (`PostChecker`, kind `blog.post`): the text (length, a text
+  alternative on every picture, a link to another page of the site), filed
+  under at least one category, and on a site in several languages its
+  translations (a version in each language, translated, online when the
+  original is).
+- **Categories** (`CategoryChecker`, kind `blog.category`): their
+  translations only, renamed in their language.
 
 ## Seams
 

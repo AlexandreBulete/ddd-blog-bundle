@@ -4,18 +4,21 @@ declare(strict_types=1);
 
 namespace AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Grid;
 
+use AlexandreBulete\DddBlogBundle\Application\Check\PostChecker;
 use AlexandreBulete\DddBlogBundle\Application\Query\FindPosts\FindPostsQuery;
-use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Resource\PostResource;
-use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Resource\PostResourceFactory;
-use AlexandreBulete\DddFoundation\Application\Query\QueryBusInterface;
-use AlexandreBulete\DddSyliusBundle\Grid\GridPageResolver;
-use AlexandreBulete\DddFoundation\Application\Locale\LocalesInterface;
-use AlexandreBulete\DddSyliusBundle\Grid\LocaleFilter;
-use AlexandreBulete\DddSyliusBundle\Translation\TranslationCoverage;
-use AlexandreBulete\DddSyliusBundle\Translation\TranslationVersion;
 use AlexandreBulete\DddBlogBundle\Application\Query\FindVersionsOfPosts\FindVersionsOfPostsQuery;
 use AlexandreBulete\DddBlogBundle\Domain\Model\Post;
 use AlexandreBulete\DddBlogBundle\Domain\Model\PostStatus;
+use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Resource\PostResource;
+use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Resource\PostResourceFactory;
+use AlexandreBulete\DddFoundation\Application\Check\ContentChecks;
+use AlexandreBulete\DddFoundation\Application\Check\FindContentChecksQuery;
+use AlexandreBulete\DddFoundation\Application\Locale\LocalesInterface;
+use AlexandreBulete\DddFoundation\Application\Query\QueryBusInterface;
+use AlexandreBulete\DddSyliusBundle\Grid\GridPageResolver;
+use AlexandreBulete\DddSyliusBundle\Grid\LocaleFilter;
+use AlexandreBulete\DddSyliusBundle\Translation\TranslationCoverage;
+use AlexandreBulete\DddSyliusBundle\Translation\TranslationVersion;
 use Pagerfanta\Adapter\FixedAdapter;
 use Pagerfanta\Pagerfanta;
 use Pagerfanta\PagerfantaInterface;
@@ -61,6 +64,12 @@ final readonly class PostGridProvider implements DataProviderInterface
             foreach ($posts as $i => $post) {
                 $data[$i]->translations = TranslationCoverage::badges((string) $post->id, $families[(string) $post->originalId()] ?? [], $locales);
             }
+        }
+        // The checks of the whole page, in one query.
+        /** @var array<string, ContentChecks> $checks */
+        $checks = $this->queryBus->ask(new FindContentChecksQuery(PostChecker::KIND, array_map(static fn (Post $post): string => (string) $post->id, $posts)));
+        foreach ($posts as $i => $post) {
+            $data[$i]->checks = $checks[(string) $post->id] ?? null;
         }
 
         return new Pagerfanta(new FixedAdapter($models->count(), $data));

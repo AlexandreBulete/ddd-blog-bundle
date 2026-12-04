@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Resource;
 
+use AlexandreBulete\DddBlogBundle\Application\Check\CategoryChecker;
 use AlexandreBulete\DddBlogBundle\Domain\Model\Category;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Grid\CategoryGrid;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\State\Processor\CreateCategoryProcessor;
@@ -12,6 +13,8 @@ use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\State\Processor\UpdateCa
 use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\State\Provider\CategoryItemProvider;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Symfony\Form\Type\CategoryType;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Symfony\Validator\UniqueSlug;
+use AlexandreBulete\DddFoundation\Application\Check\ContentChecks;
+use AlexandreBulete\DddSyliusBundle\Admin\Check\CheckedResourceInterface;
 use AlexandreBulete\DddSyliusBundle\Admin\View\AdminRecordInterface;
 use AlexandreBulete\DddSyliusBundle\Admin\View\StatusBadge;
 use AlexandreBulete\DddSyliusBundle\Translation\TranslatableResourceInterface;
@@ -41,8 +44,11 @@ use Symfony\Component\Validator\Constraints as Assert;
     ],
 )]
 #[UniqueSlug('category')]
-final class CategoryResource implements ResourceInterface, AdminRecordInterface, TranslatableResourceInterface
+final class CategoryResource implements ResourceInterface, AdminRecordInterface, TranslatableResourceInterface, CheckedResourceInterface
 {
+    /** The content's checks, for the list (filled by the grid provider). */
+    public ?ContentChecks $checks = null;
+
     public function __construct(
         public ?AbstractUid $id = null,
         #[Assert\NotBlank]
@@ -70,6 +76,16 @@ final class CategoryResource implements ResourceInterface, AdminRecordInterface,
     public function getId(): ?AbstractUid
     {
         return $this->id;
+    }
+
+    public function checkKind(): string
+    {
+        return CategoryChecker::KIND;
+    }
+
+    public function checkId(): ?string
+    {
+        return $this->id === null ? null : (string) $this->id;
     }
 
     public function translationSubjectId(): ?string

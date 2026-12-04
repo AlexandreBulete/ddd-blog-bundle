@@ -55,6 +55,15 @@ interface PostRepositoryInterface extends RepositoryInterface
     public function versionsOfEach(array $originals): array;
 
     /**
+     * In the order of the identifiers given; unknown ones are left out.
+     *
+     * @param list<PostId> $ids
+     *
+     * @return list<Post>
+     */
+    public function findByIds(array $ids): array;
+
+    /**
      * Only what the public may read at that instant, most recent first.
      */
     public function visibleAt(\DateTimeImmutable $now): static;

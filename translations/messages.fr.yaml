@@ -1,4 +1,7 @@
 blog:
+    checks:
+        category_ok: "Rangé dans au moins une catégorie."
+        category_missing: "Rangé dans aucune catégorie : il n'apparaît dans aucun filtre du blog."
     locale: Langue
     section:
         content: Contenu

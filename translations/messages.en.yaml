@@ -1,4 +1,7 @@
 blog:
+    checks:
+        category_ok: "Filed under at least one category."
+        category_missing: "Filed under no category: it appears in none of the blog's filters."
     locale: Language
     section:
         content: Content

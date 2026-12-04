@@ -187,6 +187,36 @@ final class DoctrinePostRepository extends DoctrineRepository implements PostRep
         return $posts;
     }
 
+    public function findByIds(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        /** @var list<Post> $found */
+        $found = $this->em->createQueryBuilder()
+            ->select(self::ALIAS)
+            ->from(Post::class, self::ALIAS)
+            ->where(self::ALIAS . '.id IN (:ids)')
+            ->setParameter('ids', array_map(static fn (PostId $id): string => $id->toRfc4122(), $ids))
+            ->getQuery()
+            ->getResult();
+
+        $byId = [];
+        foreach ($found as $post) {
+            $byId[(string) $post->id] = $post;
+        }
+
+        $ordered = [];
+        foreach ($ids as $id) {
+            if (isset($byId[(string) $id])) {
+                $ordered[] = $byId[(string) $id];
+            }
+        }
+
+        return $ordered;
+    }
+
     public function versionsOfEach(array $originals): array
     {
         if ($originals === []) {

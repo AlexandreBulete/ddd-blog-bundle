@@ -29,7 +29,7 @@ use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
  * asks the public queries (FindPublishedPosts, FindPublishedPost…) and prints
  * the body with the `blog_markdown` Twig filter.
  *
- * @phpstan-type BlogConfig array{admin: array{enabled: bool, grid_limits: list<int>}, public_routes: array{post: ?string, category: ?string}}
+ * @phpstan-type BlogConfig array{admin: array{enabled: bool, grid_limits: list<int>}, checks: array{post_min_words: int}, public_routes: array{post: ?string, category: ?string}}
  */
 final class DddBlogBundle extends AbstractBundle
 {
@@ -52,6 +52,17 @@ final class DddBlogBundle extends AbstractBundle
                         ->end()
                     ->end()
                 ->end()
+                ->arrayNode('checks')
+                    ->info('The content checks of the back office (ADR: explicit checks).')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->integerNode('post_min_words')
+                            ->defaultValue(300)
+                            ->min(0)
+                            ->info('Below it, a post\'s text is to review. 0 checks only that there is one.')
+                        ->end()
+                    ->end()
+                ->end()
                 ->arrayNode('public_routes')
                     ->info('The routes of the public pages, taking a "slug": the back office links to them.')
                     ->addDefaultsIfNotSet()
@@ -71,6 +82,7 @@ final class DddBlogBundle extends AbstractBundle
         /** @var BlogConfig $config */
         $container->parameters()->set('blog.admin.grid_limits', $config['admin']['grid_limits']);
         $container->parameters()->set('blog.public_routes', $config['public_routes']);
+        $container->parameters()->set('blog.checks.post_min_words', $config['checks']['post_min_words']);
 
         $container->import($this->getPath() . '/config/services.php');
         if ($config['admin']['enabled']) {

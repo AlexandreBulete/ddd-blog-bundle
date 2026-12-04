@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Grid;
 
+use AlexandreBulete\DddBlogBundle\Application\Check\CategoryChecker;
 use AlexandreBulete\DddBlogBundle\Application\Query\FindCategories\FindCategoriesQuery;
+use AlexandreBulete\DddBlogBundle\Application\Query\FindVersionsOfCategories\FindVersionsOfCategoriesQuery;
+use AlexandreBulete\DddBlogBundle\Domain\Model\Category;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Sylius\Resource\CategoryResource;
+use AlexandreBulete\DddFoundation\Application\Check\ContentChecks;
+use AlexandreBulete\DddFoundation\Application\Check\FindContentChecksQuery;
+use AlexandreBulete\DddFoundation\Application\Locale\LocalesInterface;
 use AlexandreBulete\DddFoundation\Application\Query\QueryBusInterface;
 use AlexandreBulete\DddSyliusBundle\Grid\GridPageResolver;
-use AlexandreBulete\DddFoundation\Application\Locale\LocalesInterface;
 use AlexandreBulete\DddSyliusBundle\Grid\LocaleFilter;
 use AlexandreBulete\DddSyliusBundle\Translation\TranslationCoverage;
 use AlexandreBulete\DddSyliusBundle\Translation\TranslationVersion;
-use AlexandreBulete\DddBlogBundle\Application\Query\FindVersionsOfCategories\FindVersionsOfCategoriesQuery;
-use AlexandreBulete\DddBlogBundle\Domain\Model\Category;
 use Pagerfanta\Adapter\FixedAdapter;
 use Pagerfanta\Pagerfanta;
 use Pagerfanta\PagerfantaInterface;
@@ -54,12 +57,20 @@ final readonly class CategoryGridProvider implements DataProviderInterface
         $families = $this->families($categories);
         $locales = array_map(static fn ($locale): string => $locale->value(), $this->locales->enabled());
 
+        // The checks of the whole page, in one query: only translations, so only where there are several languages.
+        $checks = [];
+        if ($families !== null) {
+            /** @var array<string, ContentChecks> $checks */
+            $checks = $this->queryBus->ask(new FindContentChecksQuery(CategoryChecker::KIND, array_map(static fn (Category $category): string => (string) $category->id, $categories)));
+        }
+
         $data = [];
         foreach ($categories as $category) {
             $resource = CategoryResource::fromModel($category);
             if ($families !== null) {
                 $resource->translations = TranslationCoverage::badges((string) $category->id, $families[(string) $category->originalId()] ?? [], $locales);
             }
+            $resource->checks = $checks[(string) $category->id] ?? null;
             $data[] = $resource;
         }
 

@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use AlexandreBulete\DddBlogBundle\Application\Check\PostChecker;
+use AlexandreBulete\DddBlogBundle\Domain\Model\Category;
+use AlexandreBulete\DddBlogBundle\Domain\Model\Post;
+use AlexandreBulete\DddBlogBundle\Domain\Model\Tag;
 use AlexandreBulete\DddBlogBundle\Domain\Repository\CategoryRepositoryInterface;
 use AlexandreBulete\DddBlogBundle\Domain\Repository\PostRepositoryInterface;
 use AlexandreBulete\DddBlogBundle\Domain\Repository\TagRepositoryInterface;
@@ -14,9 +18,6 @@ use AlexandreBulete\DddBlogBundle\Infrastructure\Doctrine\ImmediateEventPublishe
 use AlexandreBulete\DddBlogBundle\Infrastructure\Symfony\PublicPages;
 use AlexandreBulete\DddBlogBundle\Infrastructure\Text\AsciiSlugGenerator;
 use AlexandreBulete\DddDoctrineBridge\Locale\LocaleColumnDefault;
-use AlexandreBulete\DddBlogBundle\Domain\Model\Category;
-use AlexandreBulete\DddBlogBundle\Domain\Model\Post;
-use AlexandreBulete\DddBlogBundle\Domain\Model\Tag;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
@@ -49,6 +50,7 @@ return static function (ContainerConfigurator $container): void {
 
     // ── Ports → adapters ────────────────────────────────────────────────────
     $services->get(PublicPages::class)->arg('$routes', param('blog.public_routes'));
+    $services->get(PostChecker::class)->arg('$minWords', param('blog.checks.post_min_words'));
     $services->set('ddd_blog.locale_column_default', LocaleColumnDefault::class)
         ->args(['%kernel.default_locale%', [Post::class, Category::class, Tag::class]])
         ->tag('doctrine.event_listener', ['event' => 'loadClassMetadata']);
