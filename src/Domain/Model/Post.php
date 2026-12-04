@@ -185,7 +185,7 @@ final class Post
         $previous = $this->slug;
         $this->slug = $slug;
         $this->touch($at);
-        $this->recordEvent(new PostSlugChanged((string) $this->id, $slug->value(), $previous->value()));
+        $this->recordEvent(new PostSlugChanged((string) $this->id, $slug->value(), $previous->value(), $this->locale->value()));
     }
 
     public function rewrite(string $body, ?string $excerpt, \DateTimeImmutable $at): void

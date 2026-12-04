@@ -7,6 +7,7 @@ namespace AlexandreBulete\DddBlogBundle\Tests\Unit\Domain;
 use AlexandreBulete\DddBlogBundle\Domain\Event\PostCategorized;
 use AlexandreBulete\DddBlogBundle\Domain\Event\PostDrafted;
 use AlexandreBulete\DddBlogBundle\Domain\Event\PostPublished;
+use AlexandreBulete\DddBlogBundle\Domain\Event\PostSlugChanged;
 use AlexandreBulete\DddBlogBundle\Domain\Event\PostVisualChanged;
 use AlexandreBulete\DddBlogBundle\Domain\Model\Post;
 use AlexandreBulete\DddBlogBundle\Domain\Model\PostStatus;
@@ -186,6 +187,20 @@ final class PostTest extends TestCase
         self::assertInstanceOf(PostVisualChanged::class, $events[1]);
         self::assertSame((string) $visual, $events[1]->previousVisualId);
         self::assertNull($post->visual);
+    }
+
+    #[Test]
+    public function a_new_address_is_recorded_with_its_language(): void
+    {
+        $post = Post::draft(PostId::generate(), 'Read', Slug::fromString('read'), 'Some words.', null, null, $this->now, LocaleVO::fromString('en'));
+        $post->releaseEvents();
+
+        $post->changeSlug(Slug::fromString('reading'), $this->now);
+
+        $event = $post->releaseEvents()[0];
+        self::assertInstanceOf(PostSlugChanged::class, $event);
+        self::assertSame('read', $event->previousSlug);
+        self::assertSame('en', $event->locale);
     }
 
     private function draft(): Post

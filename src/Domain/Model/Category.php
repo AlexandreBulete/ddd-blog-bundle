@@ -110,7 +110,7 @@ final class Category
         $previous = $this->slug;
         $this->slug = $slug;
         $this->updatedAt = $at;
-        $this->recordEvent(new CategorySlugChanged((string) $this->id, $slug->value(), $previous->value()));
+        $this->recordEvent(new CategorySlugChanged((string) $this->id, $slug->value(), $previous->value(), $this->locale->value()));
     }
 
     /**
