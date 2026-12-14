@@ -43,10 +43,12 @@
         "deptrac/deptrac": "^4.7",
         "phpstan/phpstan": "^2.1",
         "phpstan/phpstan-strict-rules": "^2.0",
-        "phpunit/phpunit": "^12.0 || ^13.0"
+        "phpunit/phpunit": "^12.0 || ^13.0",
+        "alexandrebulete/ddd-mcp-bundle": "^1.0"
     },
     "suggest": {
-        "alexandrebulete/ddd-media-bundle": "Post visuals: a picture heading each post, kept in a media library"
+        "alexandrebulete/ddd-media-bundle": "Post visuals: a picture heading each post, kept in a media library",
+        "alexandrebulete/ddd-mcp-bundle": "MCP tools: let Claude read and write the posts and categories"
     },
     "autoload": {
         "psr-4": {

@@ -91,6 +91,9 @@ final class DddBlogBundle extends AbstractBundle
         if (self::migrationsEnabled($builder)) {
             $container->import($this->getPath() . '/config/services_migrations.php');
         }
+        if (self::mcpEnabled($builder)) {
+            $container->import($this->getPath() . '/config/services_mcp.php');
+        }
         if (self::mediaEnabled($builder)) {
             $container->import($this->getPath() . '/config/services_media.php');
         }
@@ -175,6 +178,17 @@ final class DddBlogBundle extends AbstractBundle
      * From `kernel.bundles`: inside loadExtension() the builder is scoped to
      * this extension, so hasExtension() would answer false.
      */
+    /**
+     * ddd-mcp-bundle is a suggestion: the tools load only when it is there.
+     */
+    private static function mcpEnabled(ContainerBuilder $builder): bool
+    {
+        /** @var array<string, class-string> $bundles */
+        $bundles = $builder->getParameter('kernel.bundles');
+
+        return in_array('AlexandreBulete\\DddMcpBundle\\DddMcpBundle', $bundles, true);
+    }
+
     private static function migrationsEnabled(ContainerBuilder $builder): bool
     {
         /** @var array<string, class-string> $bundles */

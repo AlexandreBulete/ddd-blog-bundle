@@ -164,6 +164,18 @@ What a content lacks, as explicit checks (`FindContentChecksQuery` from
 - **Categories** (`CategoryChecker`, kind `blog.category`): their
   translations only, renamed in their language.
 
+## MCP tools
+
+An MCP client (Claude, through [ddd-mcp-bundle](https://github.com/AlexandreBulete/ddd-mcp-bundle))
+writes the blog: `list_posts`, `list_categories`, `get_post`, `post_checks`,
+`create_post`, `write_post` (title, excerpt, text, categories, tags, address),
+`translate_post`, `publish_post` (now or at a date), `unpublish_post`. A post
+stays a draft until published; changing a live post needs the permission to
+publish it. The tools load only when ddd-mcp-bundle is installed (`composer
+require alexandrebulete/ddd-mcp-bundle`); they call the use cases through the
+buses, so an agent can do exactly what its role may, nothing more.
+
+
 ## Seams
 
 Ports bound in `config/services.php`, to rebind in the application:
