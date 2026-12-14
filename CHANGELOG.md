@@ -1,3 +1,12 @@
+## [2.2.0] - 2026-12-04
+
+### 🚀 Features
+
+- Post and category checks
+
+### 📚 Documentation
+
+- Update CHANGELOG.md for 2.1.0
 ## [2.1.0] - 2026-12-04
 
 ### 🚀 Features
